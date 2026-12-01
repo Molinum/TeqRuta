@@ -13,8 +13,9 @@ import re
 import sqlite3
 import sys
 import time
+import uuid as uuidlib
 
-from flask import Flask, g, jsonify, request
+from flask import Flask, g, jsonify, request, send_from_directory
 
 import costos
 import seed
@@ -22,16 +23,20 @@ from seed import sha256
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("TEQRUTA_DB", os.path.join(BASE, "teqruta.db"))
+FOTOS_DIR = os.environ.get("TEQRUTA_FOTOS", os.path.join(BASE, "fotos"))
 # La URL de ngrok es pública: sin esta clave cualquiera que la conozca podría leer y escribir.
 # Debe coincidir con API_KEY en ApiConfig.kt de la app.
 API_KEY = os.environ.get("TEQRUTA_API_KEY", "teqruta-dev-key")
 
 REGEX_CORREO = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 REGEX_PATENTE = re.compile(r"^([A-Z]{2}\d{4}|[A-Z]{4}\d{2})$")
+REGEX_FOTO = re.compile(r"^[0-9a-f]{32}\.jpg$")
 ROLES = ("TECNICO", "JEFE", "GERENCIA", "ADMIN")
 ESTADOS_FINALES = ("VALIDADA", "RECHAZADA")
 
 app = Flask(__name__)
+# La app reduce las fotos a ~200 KB antes de subirlas; esto solo frena envíos abusivos
+app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 app.json.sort_keys = False
 app.json.ensure_ascii = False
 
@@ -93,6 +98,11 @@ def manejar_api_error(e):
 @app.errorhandler(404)
 def no_encontrado(_):
     return jsonify(error="No encontrado"), 404
+
+
+@app.errorhandler(413)
+def demasiado_grande(_):
+    return jsonify(error="El archivo es demasiado grande (máximo 5 MB)"), 413
 
 
 @app.errorhandler(Exception)
@@ -339,6 +349,28 @@ def registrar_tarifa():
                          (precio, desde)).lastrowid
     db().commit()
     return jsonify(a_dict(fila("SELECT * FROM tarifas_combustible WHERE id = ?", nuevo)))
+
+
+# ---------------------------------------------------------------- fotos del odómetro
+
+@app.post("/api/fotos")
+def subir_foto():
+    """Recibe una foto JPEG en el cuerpo y devuelve el nombre con que quedó guardada."""
+    datos = request.get_data()
+    if not datos.startswith(b"\xff\xd8"):
+        raise ApiError("La foto debe ser una imagen JPEG")
+    os.makedirs(FOTOS_DIR, exist_ok=True)
+    nombre = f"{uuidlib.uuid4().hex}.jpg"
+    with open(os.path.join(FOTOS_DIR, nombre), "wb") as f:
+        f.write(datos)
+    return jsonify(nombre=nombre), 201
+
+
+@app.get("/api/fotos/<nombre>")
+def obtener_foto(nombre):
+    if not REGEX_FOTO.match(nombre):
+        raise ApiError("Foto no encontrada", 404)
+    return send_from_directory(FOTOS_DIR, nombre, mimetype="image/jpeg", max_age=86400)
 
 
 # ---------------------------------------------------------------- jornadas
