@@ -40,7 +40,6 @@ En desarrollo para la Evaluación Final Transversal (EFT): app Android que lee y
 
 - Filtros del jefe por técnico y rango de fechas (RF-JEF-06).
 - Explicar y volver a pedir los permisos de cámara y ubicación si se rechazan (RF-TEC-15).
-- Subir las fotos del odómetro al servidor: hoy quedan solo en el dispositivo que las tomó, y en otro dispositivo se ve "Foto no disponible".
 
 El detalle está en [`docs/TeqRuta_notas.md`](docs/TeqRuta_notas.md) (plan de desarrollo) y [`docs/TeqRuta_requisitos.md`](docs/TeqRuta_requisitos.md) (requisitos funcionales).
 
@@ -72,6 +71,7 @@ La app **no guarda datos en el teléfono**: todo se lee y se escribe a través d
 
 - Al abrir cada pantalla la app pide los datos al servidor, y cada acción (iniciar jornada, registrar un traslado, validar, editar el catálogo) se envía al servidor, que la valida y responde con el resultado.
 - El servidor es el que valida el login y recalcula los costos con el catálogo vigente.
+- Las fotos del odómetro se reducen (1280 px, ~200 KB), se suben al servidor y se borran del teléfono; el jefe las ve desde cualquier dispositivo.
 - La base local Room (`data/local`) queda en el proyecto, sin usarse, para poder volver a agregar el trabajo sin conexión más adelante.
 
 Sin conexión con el servidor la app no puede iniciar sesión ni guardar cambios: lo indica con un mensaje y una nube tachada en el botón de actualizar de la barra superior.

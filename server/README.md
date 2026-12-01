@@ -45,6 +45,8 @@ conozca lea o escriba datos. Para cambiarla: `TEQRUTA_API_KEY=otra-clave ./run.s
 - **Lecturas:** cada pantalla pide los datos al servidor al abrirse; el botón de actualizar de la
   barra superior los vuelve a pedir. Cada usuario recibe solo las jornadas que puede ver: el técnico
   las suyas, el jefe las de su equipo y gerencia solo las validadas (RN-15, RN-12).
+- **Fotos del odómetro:** la app las reduce, las sube a `POST /fotos` (quedan en la carpeta
+  `server/fotos/`) y guarda en la jornada el nombre que devuelve el servidor.
 - **Escrituras:** cada acción del técnico o del jefe envía la jornada completa con sus traslados
   (`PUT /jornadas/<uuid>`); los cambios del administrador van a su endpoint. El servidor valida,
   asigna los ids y responde con el resultado, que es lo que muestra la app.
@@ -69,6 +71,8 @@ Todos bajo `/api`, con el encabezado `X-API-Key` (salvo `health`).
 | `POST /destinos`, `/vehiculos`, `/usuarios` | Crear (sin `id`) o editar (con `id`) |
 | `POST /tramos` | Crear un tramo o una nueva versión (cierra la anterior) |
 | `POST /tarifas` | Registrar una nueva tarifa de combustible |
+| `POST /fotos` | Subir una foto JPEG del odómetro (máx. 5 MB); devuelve su nombre |
+| `GET /fotos/<nombre>` | Descargar una foto |
 | `GET /vehiculos/<id>/ultimo-km` | Km final de la última jornada del vehículo |
 | `GET /jornadas?usuarioId=&desde=` | Jornadas visibles para ese usuario (opcionalmente, modificadas después de `desde`) |
 | `PUT /jornadas/<uuid>` | Crear o actualizar una jornada con sus traslados (idempotente) |
@@ -82,14 +86,12 @@ Los nombres de tablas, columnas y campos JSON coinciden con las clases de
 .venv/bin/python -m unittest -v test_app
 ```
 
-Cinco pruebas de la API sobre una base temporal: login correcto e incorrecto, clave de API
-obligatoria, un vehículo en una sola jornada abierta y cálculo de costo con motivo obligatorio
-ante una desviación.
+Seis pruebas de la API sobre una base temporal: login correcto e incorrecto, clave de API
+obligatoria, un vehículo en una sola jornada abierta, cálculo de costo con motivo obligatorio
+ante una desviación y subida y descarga de fotos.
 
 ## Limitaciones conocidas
 
-- Las fotos del odómetro no se suben: el servidor guarda solo su ruta en el teléfono, así que otro
-  dispositivo verá "Foto no disponible".
 - No hay sesiones ni tokens por usuario: se confía en `usuarioId` y en la clave compartida. Las
   contraseñas se guardan como SHA-256 sin sal y nunca salen del servidor. Está pensado para una
   demostración, no para producción.
