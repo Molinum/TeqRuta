@@ -7,7 +7,9 @@ import tempfile
 import unittest
 import uuid
 
-os.environ["TEQRUTA_DB"] = os.path.join(tempfile.mkdtemp(), "test.db")
+TEMPORAL = tempfile.mkdtemp()
+os.environ["TEQRUTA_DB"] = os.path.join(TEMPORAL, "test.db")
+os.environ["TEQRUTA_FOTOS"] = os.path.join(TEMPORAL, "fotos")
 
 import app as api  # noqa: E402  (la ruta de la base se fija antes de importar)
 
@@ -71,6 +73,12 @@ class ApiTest(unittest.TestCase):
         traslado = con_motivo.get_json()["traslados"][0]
         self.assertEqual(traslado["marca"], "DESVIACION")
         self.assertGreater(traslado["costo"], 0)
+
+    def test_una_foto_subida_se_puede_descargar_y_otro_archivo_es_rechazado(self):
+        jpeg = b"\xff\xd8\xff\xe0" + b"0" * 100
+        nombre = self.cliente.post("/api/fotos", data=jpeg, headers=CLAVE).get_json()["nombre"]
+        self.assertEqual(self.cliente.get(f"/api/fotos/{nombre}", headers=CLAVE).data, jpeg)
+        self.assertEqual(self.cliente.post("/api/fotos", data=b"no es una foto", headers=CLAVE).status_code, 400)
 
 
 if __name__ == "__main__":
