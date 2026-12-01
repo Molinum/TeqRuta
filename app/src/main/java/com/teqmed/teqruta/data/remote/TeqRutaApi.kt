@@ -8,6 +8,8 @@ import com.teqmed.teqruta.data.local.entity.Vehiculo
 import com.teqmed.teqruta.domain.model.EstadoJornada
 import com.teqmed.teqruta.domain.model.MarcaTraslado
 import com.teqmed.teqruta.domain.model.MotivoDesvio
+import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
@@ -44,6 +46,13 @@ interface TeqRutaApi {
     @POST("tarifas")
     suspend fun registrarTarifa(@Body tarifa: TarifaCombustible): TarifaCombustible
 
+    /** Sube una foto JPEG del odómetro; devuelve el nombre con que quedó en el servidor. */
+    @POST("fotos")
+    suspend fun subirFoto(@Body foto: RequestBody): FotoDto
+
+    @GET("fotos/{nombre}")
+    suspend fun foto(@Path("nombre") nombre: String): ResponseBody
+
     @GET("vehiculos/{id}/ultimo-km")
     suspend fun ultimoKm(@Path("id") vehiculoId: Long): UltimoKmDto
 
@@ -59,6 +68,8 @@ interface TeqRutaApi {
 data class CredencialesDto(val email: String, val password: String)
 
 data class UltimoKmDto(val kmFinal: Int?)
+
+data class FotoDto(val nombre: String)
 
 data class CatalogosDto(
     val usuarios: List<Usuario>,

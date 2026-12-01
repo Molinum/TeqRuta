@@ -6,6 +6,7 @@ import com.teqmed.teqruta.data.remote.DatosRemotos
 import com.teqmed.teqruta.data.repository.AdminRepository
 import com.teqmed.teqruta.data.repository.AuthRepository
 import com.teqmed.teqruta.data.repository.CatalogoRepository
+import com.teqmed.teqruta.data.repository.FotoRepository
 import com.teqmed.teqruta.data.repository.JornadaRepository
 import com.teqmed.teqruta.data.repository.ReporteRepository
 import com.teqmed.teqruta.device.LocationProvider
@@ -25,7 +26,9 @@ class TeqRutaApp : Application() {
 
     val catalogoRepository by lazy { CatalogoRepository(datos) }
 
-    val jornadaRepository by lazy { JornadaRepository(datos, catalogoRepository) }
+    val fotoRepository by lazy { FotoRepository { ApiClient.api } }
+
+    val jornadaRepository by lazy { JornadaRepository(datos, catalogoRepository, fotoRepository) }
 
     val reporteRepository by lazy { ReporteRepository(datos) }
 

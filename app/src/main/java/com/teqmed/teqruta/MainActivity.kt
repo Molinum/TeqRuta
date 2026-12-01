@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.teqmed.teqruta.ui.components.ControlActualizacion
 import com.teqmed.teqruta.ui.components.LocalActualizacion
+import com.teqmed.teqruta.ui.components.LocalCargadorFotos
 import com.teqmed.teqruta.ui.SessionViewModel
 import com.teqmed.teqruta.ui.ViewModelFactory
 import com.teqmed.teqruta.ui.navigation.TeqRutaNavGraph
@@ -22,7 +23,10 @@ class MainActivity : ComponentActivity() {
         val actualizacion = ControlActualizacion(app.datos.estado, app.datos::actualizarTodo)
         setContent {
             TeqRutaTheme {
-                CompositionLocalProvider(LocalActualizacion provides actualizacion) {
+                CompositionLocalProvider(
+                    LocalActualizacion provides actualizacion,
+                    LocalCargadorFotos provides app.fotoRepository::cargar
+                ) {
                     val sesion: SessionViewModel = viewModel(factory = factory)
                     TeqRutaNavGraph(factory = factory, sesion = sesion)
                 }

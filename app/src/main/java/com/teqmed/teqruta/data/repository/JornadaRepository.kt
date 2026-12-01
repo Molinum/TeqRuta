@@ -44,10 +44,12 @@ data class ResultadoLlegada(val traslado: Traslado, val estadoJornada: EstadoJor
 /**
  * Jornadas de los técnicos y los traslados que las componen, leídas y escritas a través de la API.
  * Cada cambio envía la jornada completa al servidor, que valida las reglas y recalcula los costos.
+ * Las fotos del odómetro se suben antes y la jornada guarda el nombre que les dio el servidor.
  */
 class JornadaRepository(
     private val datos: DatosRemotos,
-    private val catalogo: CatalogoRepository
+    private val catalogo: CatalogoRepository,
+    private val fotos: FotoRepository
 ) {
     private val alertas = setOf(MarcaTraslado.DESVIACION, MarcaTraslado.NO_CATALOGADO)
 
@@ -134,11 +136,13 @@ class JornadaRepository(
             vehiculoId = vehiculoId,
             inicio = System.currentTimeMillis(),
             kmInicial = kmInicial,
-            fotoInicioUri = fotoUri,
+            fotoInicioUri = fotoUri?.let { fotos.subir(it) },
             latInicio = ubicacion?.lat,
             lonInicio = ubicacion?.lon
         )
-        datos.guardarJornada(nueva, emptyList()).jornada.id
+        val id = datos.guardarJornada(nueva, emptyList()).jornada.id
+        fotoUri?.let { fotos.borrarLocal(it) }
+        id
     }
 
     /** Lugar donde está el técnico: el destino del último traslado o la sede. */
@@ -227,12 +231,13 @@ class JornadaRepository(
             throw ReglaNegocioException("Indica qué ocurrió en este traslado")
         }
         val ahora = System.currentTimeMillis()
+        val fotoSubida = fotoUri?.let { fotos.subir(it) }
         val actualizado = traslado.copy(
             horaLlegada = ahora,
             kmFin = kmFin,
             latLlegada = ubicacion?.lat,
             lonLlegada = ubicacion?.lon,
-            fotoUri = fotoUri,
+            fotoUri = fotoSubida,
             costo = resultado.costo,
             desviacionPct = resultado.desviacionPct,
             marca = resultado.marca,
@@ -247,7 +252,7 @@ class JornadaRepository(
             jornada.copy(
                 fin = ahora,
                 kmFinal = kmFin,
-                fotoCierreUri = fotoUri,
+                fotoCierreUri = fotoSubida,
                 estado = estado,
                 validacionAutomatica = estado == EstadoJornada.VALIDADA
             )
@@ -255,6 +260,7 @@ class JornadaRepository(
             jornada
         }
         val guardada = datos.guardarJornada(jornadaNueva, traslados)
+        fotoUri?.let { fotos.borrarLocal(it) }
         ResultadoLlegada(
             traslado = guardada.traslados.first { it.uuid == traslado.uuid },
             estadoJornada = guardada.jornada.estado.takeIf { cierra }
