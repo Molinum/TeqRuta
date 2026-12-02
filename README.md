@@ -6,7 +6,7 @@ Hoy los técnicos anotan sus traslados en una libreta y los declaran a fin de me
 
 Proyecto de la asignatura Desarrollo de Aplicaciones Móviles (DSY1105), Duoc UC.
 
-## Autor
+## Integrantes
 
 - Benjamin Molina
 
@@ -93,15 +93,58 @@ server/               API REST en Flask + SQLite
 docs/                 Requisitos y plan de desarrollo
 ```
 
+## Endpoints utilizados
+
+### API propia (microservicio Flask, carpeta [`server/`](server/README.md))
+
+Base: `http://10.0.2.2:5000/api` desde el emulador. Todas las llamadas llevan el encabezado `X-API-Key`.
+
+| Método y ruta | Uso en la app |
+|---|---|
+| `POST /login` | Inicio de sesión |
+| `GET /catalogos` | Usuarios, vehículos, destinos, tramos y tarifas |
+| `POST /destinos`, `/vehiculos`, `/usuarios` | Mantenedores del administrador: crear (sin `id`), editar y activar/desactivar (con `id`) |
+| `POST /tramos` | Crear un tramo oficial o una nueva versión |
+| `POST /tarifas` | Registrar una tarifa de combustible |
+| `GET /jornadas?usuarioId=` | Jornadas visibles para el usuario (técnico, jefe o gerencia) |
+| `PUT /jornadas/<uuid>` | Crear o actualizar una jornada con sus traslados: iniciar, registrar salida y llegada, cerrar, validar o rechazar |
+| `GET /vehiculos/<id>/ultimo-km` | Último odómetro conocido del vehículo |
+| `POST /fotos`, `GET /fotos/<nombre>` | Subir y descargar las fotos del odómetro |
+
+### API externa: Comisión Nacional de Energía (CNE)
+
+Se consume con Retrofit directamente desde la app (`data/remote/cne/`), sin pasar por el servidor propio. Se muestra en la pantalla **Tarifa de combustible** del administrador como precio de referencia de la región del Biobío (mediana de las estaciones), y un botón lo copia al formulario.
+
+| Método y ruta | Uso |
+|---|---|
+| `POST https://api.cne.cl/api/login` | Obtener el token de acceso |
+| `GET https://api.cne.cl/api/v4/estaciones` | Precios de combustible por estación de servicio |
+
+Las credenciales de la CNE van en `local.properties` (que git ignora), no en el código:
+
+```
+cne.email=tu_correo
+cne.password=tu_clave
+```
+
+Sin ellas la app funciona igual; la tarjeta del precio oficial indica que no está disponible.
+
+## APK firmado
+
+- APK firmado: [`apk/TeqRuta-release.apk`](apk/TeqRuta-release.apk) (apunta al servidor en `http://10.0.2.2:5000`, para usarlo en el emulador).
+- Llave: [`keystore/teqruta-release.jks`](keystore/teqruta-release.jks) · alias `teqruta` · clave del almacén y de la llave: `teqruta2026`.
+- Configuración: bloque `signingConfigs` en [`app/build.gradle.kts`](app/build.gradle.kts); el `buildType` `release` usa esa firma.
+- Para regenerarlo: `./gradlew assembleRelease` (en Windows `gradlew.bat assembleRelease`); queda en `app/build/outputs/apk/release/app-release.apk`.
+- Para verificar la firma: `apksigner verify --print-certs apk/TeqRuta-release.apk`.
+
 ## Cómo ejecutar
 
 Requisitos:
 
-- Android Studio (versión reciente, compatible con AGP 9)
-- JDK 17 o superior (incluido con Android Studio)
-- Emulador o dispositivo con Android 7.0 (API 24) o superior. Para el GPS se recomienda un emulador con imagen "Google Play" o "Google APIs".
-
-- Python 3 para el servidor
+- Android Studio actualizado (el proyecto usa AGP 9.4; una versión antigua no sincroniza el proyecto: actualizarla desde **Help → Check for Updates**).
+- JDK 17 o superior (incluido con Android Studio).
+- Emulador con Android 7.0 (API 24) o superior. Para el GPS se recomienda una imagen "Google Play" o "Google APIs".
+- Python 3 para el servidor.
 
 Pasos:
 
@@ -109,17 +152,20 @@ Pasos:
    ```
    git clone https://github.com/Molinum/TeqRuta.git
    ```
-2. Levantar el servidor (la primera vez instala Flask y crea la base con los datos de ejemplo):
-   ```
-   cd TeqRuta/server && ./run.sh
-   ```
+2. Levantar el servidor (la primera vez crea un entorno virtual, instala Flask y crea la base con los datos de ejemplo; necesita internet). Dejar esa ventana abierta.
+   - **Windows:** abrir la carpeta `TeqRuta\server` y ejecutar `run.bat` (doble clic, o desde una terminal: `cd TeqRuta\server` y `run.bat`).
+   - **Linux / macOS:** `cd TeqRuta/server && ./run.sh`
 3. Abrir la carpeta `TeqRuta` en Android Studio y esperar a que termine la sincronización de Gradle.
 4. Seleccionar un emulador y presionar **Run**. La app se conecta a `http://10.0.2.2:5000`, que desde el emulador es el computador. Para usar un teléfono, levantar el servidor con `./run.sh --ngrok` y poner la URL que muestra en `API_URL` de `app/src/main/java/com/teqmed/teqruta/data/remote/ApiConfig.kt` (más opciones en [`server/README.md`](server/README.md)).
 5. Iniciar sesión con alguno de los usuarios de prueba.
 
+También se puede instalar directamente el APK firmado en el emulador (arrastrando `apk/TeqRuta-release.apk` a la ventana del emulador) con el servidor corriendo.
+
 Para probar el GPS en el emulador: abrir los controles extendidos del emulador (botón **⋯**) → **Location**, elegir un punto y presionar **Set location**. Si se niega el permiso de ubicación, los traslados se registran igual, marcados sin ubicación.
 
-Para volver a los datos de ejemplo: `./run.sh --reset` en la carpeta `server`.
+Para volver a los datos de ejemplo: `run.bat --reset` (Windows) o `./run.sh --reset` en la carpeta `server`.
+
+Si Windows pregunta por el firewall al iniciar el servidor, permitir el acceso en redes privadas.
 
 ## Pruebas
 

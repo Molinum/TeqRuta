@@ -13,6 +13,9 @@ cd server
 ./run.sh --reset     # borra teqruta.db y la recrea con los datos de ejemplo
 ```
 
+En **Windows**: `run.bat` (doble clic o desde una terminal en la carpeta `server`); `run.bat --reset`
+recrea la base. Para usar ngrok en Windows, ejecutar `ngrok http 5000` en otra terminal.
+
 La primera vez crea un entorno virtual (`.venv`), instala Flask y crea `teqruta.db` con datos de
 ejemplo (usuarios, vehículos, destinos, tramos, tarifa y 6 jornadas en distintos estados).
 Para `--ngrok` necesitas ngrok instalado y tu token configurado una vez:
