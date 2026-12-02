@@ -54,8 +54,12 @@ conozca lea o escriba datos. Para cambiarla: `TEQRUTA_API_KEY=otra-clave ./run.s
   (`PUT /jornadas/<uuid>`); los cambios del administrador van a su endpoint. El servidor valida,
   asigna los ids y responde con el resultado, que es lo que muestra la app.
 - **Cálculo de costos:** el servidor recalcula cada traslado con su propio catálogo (tramo y tarifa
-  vigentes a la fecha de salida), así el costo queda centralizado y auditable (RF-EFT-04). Una
-  jornada validada automáticamente que el servidor marque con alertas vuelve al jefe.
+  del combustible que usa el vehículo, vigentes a la fecha de salida), así el costo queda
+  centralizado y auditable (RF-EFT-04). Una jornada validada automáticamente que el servidor marque
+  con alertas vuelve al jefe.
+- **Bases existentes:** al iniciar, el servidor agrega a una base anterior la columna de
+  combustible (los vehículos quedan en diésel y la tarifa que había se copia a cada combustible),
+  sin perder datos. Para partir de cero con los datos de ejemplo: `--reset`.
 - **Reglas del servidor:** un técnico tiene a lo más una jornada abierta y un vehículo está en una
   sola (RN-06), una jornada Validada o Rechazada no se puede modificar (RN-10), rechazar exige
   comentario y un traslado con alerta exige motivo.
@@ -73,7 +77,7 @@ Todos bajo `/api`, con el encabezado `X-API-Key` (salvo `health`).
 | `GET /catalogos` | Usuarios, vehículos, destinos, tramos y tarifas |
 | `POST /destinos`, `/vehiculos`, `/usuarios` | Crear (sin `id`) o editar (con `id`) |
 | `POST /tramos` | Crear un tramo o una nueva versión (cierra la anterior) |
-| `POST /tarifas` | Registrar una nueva tarifa de combustible |
+| `POST /tarifas` | Registrar una nueva tarifa de un combustible (`BENCINA_93`, `BENCINA_95`, `BENCINA_97` o `DIESEL`) |
 | `POST /fotos` | Subir una foto JPEG del odómetro (máx. 5 MB); devuelve su nombre |
 | `GET /fotos/<nombre>` | Descargar una foto |
 | `GET /vehiculos/<id>/ultimo-km` | Km final de la última jornada del vehículo |

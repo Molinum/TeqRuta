@@ -39,7 +39,7 @@ Requisitos EFT del caso (§7 de los requisitos):
 | Requisito | Estado |
 |---|---|
 | RF-EFT-01 Sincronización automática sin conexión | Ya no aplica: por indicación del docente la app trabaja solo con la API |
-| RF-EFT-02 Precio del combustible desde la API de la CNE | Pendiente (opcional) |
+| RF-EFT-02 Precio del combustible desde la API de la CNE | Hecho: referencia por combustible en la pantalla de tarifas |
 | RF-EFT-03 Distancias oficiales con OpenRouteService | Pendiente (opcional) |
 | RF-EFT-04 Cálculo oficial de costos en el servidor | Hecho |
 | RF-EFT-05 Exportar el reporte de costos (CSV/PDF) | Pendiente (opcional) |
@@ -60,6 +60,11 @@ Requisitos EFT del caso (§7 de los requisitos):
   de Room a la API no tocó la interfaz.
 - **ngrok** para usar la app desde un teléfono real sin publicar el servidor. Desde el emulador no
   hace falta (`10.0.2.2` es el computador).
+- **Una tarifa por combustible:** cada vehículo indica qué combustible usa (la Hilux y la NP300
+  diésel, el Swift bencina 93) y sus traslados se costean con la tarifa de ese combustible. Así el
+  precio de referencia de la CNE, que viene por combustible, alimenta de verdad el cálculo de costos.
+  La CNE se consulta desde la app (la pauta pide que la API externa no pase por los microservicios
+  propios) y solo como referencia: la tarifa la confirma el administrador.
 - **Fotos reducidas a 1280 px (~200 KB)**: legibles y livianas; con el plan gratis de ngrok (1 GB al
   mes) alcanza de sobra.
 

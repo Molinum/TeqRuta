@@ -74,6 +74,12 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(traslado["marca"], "DESVIACION")
         self.assertGreater(traslado["costo"], 0)
 
+    def test_el_costo_usa_la_tarifa_del_combustible_del_vehiculo(self):
+        catalogo = self.cliente.get("/api/catalogos", headers=CLAVE).get_json()
+        diesel = next(t for t in catalogo["tarifas"] if t["combustible"] == self.vehiculo["combustible"])
+        respuesta = self.subir(self.jornada([self.traslado(int(self.tramo["kmOficial"]))]))
+        self.assertEqual(respuesta.get_json()["traslados"][0]["precioLitroUsado"], diesel["precioLitro"])
+
     def test_una_foto_subida_se_puede_descargar_y_otro_archivo_es_rechazado(self):
         jpeg = b"\xff\xd8\xff\xe0" + b"0" * 100
         nombre = self.cliente.post("/api/fotos", data=jpeg, headers=CLAVE).get_json()["nombre"]

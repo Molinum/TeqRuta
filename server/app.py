@@ -32,6 +32,7 @@ REGEX_CORREO = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 REGEX_PATENTE = re.compile(r"^([A-Z]{2}\d{4}|[A-Z]{4}\d{2})$")
 REGEX_FOTO = re.compile(r"^[0-9a-f]{32}\.jpg$")
 ROLES = ("TECNICO", "JEFE", "GERENCIA", "ADMIN")
+COMBUSTIBLES = ("BENCINA_93", "BENCINA_95", "BENCINA_97", "DIESEL")
 ESTADOS_FINALES = ("VALIDADA", "RECHAZADA")
 
 app = Flask(__name__)
@@ -47,6 +48,7 @@ def init_db(reset=False):
     if reset and os.path.exists(DB_PATH):
         os.remove(DB_PATH)
     if os.path.exists(DB_PATH):
+        migrar(DB_PATH)
         return False
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
@@ -61,6 +63,29 @@ def init_db(reset=False):
         raise
     conn.close()
     return True
+
+
+def migrar(ruta):
+    """Agrega el combustible a una base creada antes de que existiera, sin perder sus datos.
+
+    Los vehículos quedan con diésel y la tarifa que había se copia a cada combustible, así los
+    costos ya calculados no cambian; el administrador actualiza cada una después.
+    """
+    conn = sqlite3.connect(ruta)
+    try:
+        columnas = {r[1] for r in conn.execute("PRAGMA table_info(vehiculos)")}
+        if "combustible" not in columnas:
+            conn.execute("ALTER TABLE vehiculos ADD COLUMN combustible TEXT NOT NULL DEFAULT 'DIESEL'")
+        columnas = {r[1] for r in conn.execute("PRAGMA table_info(tarifas_combustible)")}
+        if "combustible" not in columnas:
+            conn.execute("ALTER TABLE tarifas_combustible ADD COLUMN combustible TEXT NOT NULL DEFAULT 'DIESEL'")
+            for combustible in COMBUSTIBLES[:-1]:
+                conn.execute("INSERT INTO tarifas_combustible (precioLitro, vigenteDesde, combustible) "
+                             "SELECT precioLitro, vigenteDesde, ? FROM tarifas_combustible WHERE combustible = 'DIESEL'",
+                             (combustible,))
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def db():
@@ -270,13 +295,14 @@ def guardar_vehiculo():
     descripcion = texto(d, "descripcion", "La descripción")
     tipo = opcion(d, "tipo", "El tipo", ("EMPRESA", "PARTICULAR"))
     rendimiento = numero(d, "rendimientoKmL", "El rendimiento", 0, estricto=True)
+    combustible = opcion(d, "combustible", "El combustible", COMBUSTIBLES)
     activo = 1 if d.get("activo", True) else 0
     if id_ and not fila("SELECT 1 FROM vehiculos WHERE id = ?", id_):
         raise ApiError("Vehículo no encontrado", 404)
     if fila("SELECT 1 FROM vehiculos WHERE patente = ? AND id != ?", patente, id_):
         raise ApiError("Ya existe un vehículo con esa patente")
-    nuevo = guardar("vehiculos", ("patente", "descripcion", "tipo", "rendimientoKmL", "activo"),
-                    (patente, descripcion, tipo, rendimiento, activo), id_)
+    nuevo = guardar("vehiculos", ("patente", "descripcion", "tipo", "rendimientoKmL", "combustible", "activo"),
+                    (patente, descripcion, tipo, rendimiento, combustible, activo), id_)
     db().commit()
     return jsonify(a_dict(fila("SELECT * FROM vehiculos WHERE id = ?", nuevo), ("activo",)))
 
@@ -342,11 +368,12 @@ def registrar_tarifa():
     d = cuerpo()
     precio = numero(d, "precioLitro", "El precio", 0, estricto=True)
     desde = entero(d, "vigenteDesde", "La vigencia")
-    ultima = fila("SELECT MAX(vigenteDesde) AS m FROM tarifas_combustible")["m"]
+    combustible = opcion(d, "combustible", "El combustible", COMBUSTIBLES)
+    ultima = fila("SELECT MAX(vigenteDesde) AS m FROM tarifas_combustible WHERE combustible = ?", combustible)["m"]
     if ultima is not None and desde < ultima:
-        raise ApiError("La vigencia no puede ser anterior a la de la tarifa anterior")
-    nuevo = db().execute("INSERT INTO tarifas_combustible (precioLitro, vigenteDesde) VALUES (?, ?)",
-                         (precio, desde)).lastrowid
+        raise ApiError("La vigencia no puede ser anterior a la de la tarifa anterior de ese combustible")
+    nuevo = db().execute("INSERT INTO tarifas_combustible (precioLitro, vigenteDesde, combustible) VALUES (?, ?, ?)",
+                         (precio, desde, combustible)).lastrowid
     db().commit()
     return jsonify(a_dict(fila("SELECT * FROM tarifas_combustible WHERE id = ?", nuevo)))
 
@@ -510,9 +537,11 @@ def preparar_traslado(t, vehiculo):
         "SELECT * FROM tramos WHERE origenId=? AND destinoId=? AND vigenteDesde<=? "
         "AND (vigenteHasta IS NULL OR vigenteHasta>?) ORDER BY vigenteDesde DESC LIMIT 1",
         fila_t["origenId"], fila_t["destinoId"], salida, salida)
-    tarifa = fila("SELECT * FROM tarifas_combustible WHERE vigenteDesde<=? ORDER BY vigenteDesde DESC LIMIT 1", salida)
+    # Cada vehículo paga el precio del combustible que usa, vigente a la fecha de salida
+    tarifa = fila("SELECT * FROM tarifas_combustible WHERE combustible=? AND vigenteDesde<=? "
+                  "ORDER BY vigenteDesde DESC LIMIT 1", vehiculo["combustible"], salida)
     if tarifa is None:
-        raise ApiError("No hay una tarifa de combustible vigente para la fecha del traslado")
+        raise ApiError("No hay una tarifa vigente del combustible del vehículo para la fecha del traslado")
     costo, pct, marca = costos.calcular(
         t["kmFin"] - fila_t["kmInicio"], tramo["kmOficial"] if tramo else None,
         tramo["peaje"] if tramo else 0, vehiculo["rendimientoKmL"], tarifa["precioLitro"])

@@ -19,6 +19,8 @@ CREATE TABLE vehiculos (
     descripcion TEXT NOT NULL,
     tipo TEXT NOT NULL CHECK (tipo IN ('EMPRESA', 'PARTICULAR')),
     rendimientoKmL REAL NOT NULL CHECK (rendimientoKmL > 0),
+    -- Combustible que usa: el costo de sus traslados se calcula con la tarifa de ese combustible
+    combustible TEXT NOT NULL DEFAULT 'DIESEL' CHECK (combustible IN ('BENCINA_93', 'BENCINA_95', 'BENCINA_97', 'DIESEL')),
     activo INTEGER NOT NULL DEFAULT 1
 );
 
@@ -49,7 +51,9 @@ CREATE INDEX index_tramos_destinoId ON tramos(destinoId);
 CREATE TABLE tarifas_combustible (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     precioLitro REAL NOT NULL CHECK (precioLitro > 0),
-    vigenteDesde INTEGER NOT NULL
+    vigenteDesde INTEGER NOT NULL,
+    -- Una tarifa por combustible, cada una con su historial de vigencias
+    combustible TEXT NOT NULL DEFAULT 'DIESEL' CHECK (combustible IN ('BENCINA_93', 'BENCINA_95', 'BENCINA_97', 'DIESEL'))
 );
 
 -- uuid: identificador global de la jornada, generado en el dispositivo (los ids locales de
