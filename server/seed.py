@@ -13,7 +13,8 @@ import costos
 
 INICIO_2026 = 1_767_225_600_000  # 01-01-2026 00:00 UTC
 MINUTO = 60_000
-PRECIO_LITRO = 1290.0
+# Precio por litro de cada combustible al inicio de 2026 (referencia: precios de la CNE en el Biobío)
+PRECIOS_LITRO = {"BENCINA_93": 1290.0, "BENCINA_95": 1330.0, "BENCINA_97": 1370.0, "DIESEL": 1010.0}
 
 
 def sha256(texto):
@@ -24,8 +25,9 @@ def poblar(conn):
     usuarios(conn)
     vehiculos(conn)
     destinos_y_tramos(conn)
-    conn.execute("INSERT INTO tarifas_combustible (precioLitro, vigenteDesde) VALUES (?, ?)",
-                 (PRECIO_LITRO, INICIO_2026))
+    for combustible, precio in PRECIOS_LITRO.items():
+        conn.execute("INSERT INTO tarifas_combustible (precioLitro, vigenteDesde, combustible) VALUES (?, ?, ?)",
+                     (precio, INICIO_2026, combustible))
     historial(conn)
 
 
@@ -44,13 +46,13 @@ def usuarios(conn):
 
 
 def vehiculos(conn):
-    for patente, desc, tipo, rend in [
-        ("RTKJ45", "Toyota Hilux 2.4", "EMPRESA", 10.5),
-        ("PXLV12", "Nissan NP300", "EMPRESA", 11.2),
-        ("LKHP83", "Suzuki Swift", "PARTICULAR", 16.0),
+    for patente, desc, tipo, rend, combustible in [
+        ("RTKJ45", "Toyota Hilux 2.4", "EMPRESA", 10.5, "DIESEL"),
+        ("PXLV12", "Nissan NP300", "EMPRESA", 11.2, "DIESEL"),
+        ("LKHP83", "Suzuki Swift", "PARTICULAR", 16.0, "BENCINA_93"),
     ]:
-        conn.execute("INSERT INTO vehiculos (patente, descripcion, tipo, rendimientoKmL) VALUES (?,?,?,?)",
-                     (patente, desc, tipo, rend))
+        conn.execute("INSERT INTO vehiculos (patente, descripcion, tipo, rendimientoKmL, combustible) VALUES (?,?,?,?,?)",
+                     (patente, desc, tipo, rend, combustible))
 
 
 def destinos_y_tramos(conn):
@@ -113,7 +115,7 @@ def historial(conn):
             km_oficial = tramo["kmOficial"] if tramo else None
             peaje = tramo["peaje"] if tramo else None
             costo, pct, marca = costos.calcular(
-                recorridos, km_oficial, peaje or 0, vehiculo["rendimientoKmL"], PRECIO_LITRO)
+                recorridos, km_oficial, peaje or 0, vehiculo["rendimientoKmL"], PRECIOS_LITRO[vehiculo["combustible"]])
             llegada = hora + (20 + recorridos // 2) * MINUTO
             conn.execute(
                 "INSERT INTO traslados (uuid, jornadaId, orden, origenId, destinoId, tramoId, horaSalida, "
@@ -121,7 +123,7 @@ def historial(conn):
                 "costo, desviacionPct, marca, motivoTipo, motivoDetalle) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (f"seed-j{n}-t{i + 1}", jornada_id, i + 1, origen["id"], destino["id"],
                  tramo["id"] if tramo else None, hora, llegada, km, km + recorridos, km_oficial, peaje,
-                 PRECIO_LITRO, vehiculo["rendimientoKmL"], costo, pct, marca, motivo, detalle))
+                 PRECIOS_LITRO[vehiculo["combustible"]], vehiculo["rendimientoKmL"], costo, pct, marca, motivo, detalle))
             km += recorridos
             hora = llegada + 45 * MINUTO
             origen = destino
