@@ -7,12 +7,13 @@ import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.LocalGasStation
 import androidx.compose.material.icons.outlined.PowerSettingsNew
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import com.teqmed.teqruta.domain.combustible.TipoCombustible
 import com.teqmed.teqruta.domain.model.TipoVehiculo
 import com.teqmed.teqruta.ui.components.ConfirmDialog
 import com.teqmed.teqruta.ui.components.DropdownField
@@ -27,7 +28,7 @@ fun VehiculosScreen(viewModel: VehiculosViewModel, onVolver: () -> Unit) {
         items(estado.vehiculos, key = { it.id }) { v ->
             ItemMantenedor(
                 titulo = "${v.descripcion} · ${v.patente}",
-                detalle = "${v.tipo.etiqueta} · ${"%.1f".format(v.rendimientoKmL)} km/L",
+                detalle = "${v.tipo.etiqueta} · ${v.combustible.etiqueta} · ${"%.1f".format(v.rendimientoKmL)} km/L",
                 activo = v.activo,
                 onEditar = { viewModel.editar(v) },
                 onCambiarActivo = { viewModel.pedirCambioActivo(v) },
@@ -52,6 +53,12 @@ fun VehiculosScreen(viewModel: VehiculosViewModel, onVolver: () -> Unit) {
                 label = "Tipo", options = TipoVehiculo.entries, selected = f.tipo,
                 onSelected = viewModel::onTipoChange, optionLabel = { it.etiqueta },
                 leadingIcon = Icons.Outlined.Category, error = f.errores[CampoVehiculo.TIPO], enabled = !f.guardando
+            )
+            DropdownField(
+                label = "Combustible", options = TipoCombustible.entries, selected = f.combustible,
+                onSelected = viewModel::onCombustibleChange, optionLabel = { it.etiqueta },
+                leadingIcon = Icons.Outlined.LocalGasStation, error = f.errores[CampoVehiculo.COMBUSTIBLE],
+                enabled = !f.guardando
             )
             ValidatedTextField(f.rendimiento, viewModel::onRendimientoChange, "Rendimiento (km/L)", Icons.Outlined.LocalGasStation,
                 error = f.errores[CampoVehiculo.RENDIMIENTO], keyboardType = KeyboardType.Decimal,

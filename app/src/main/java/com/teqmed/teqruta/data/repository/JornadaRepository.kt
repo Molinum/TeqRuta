@@ -216,8 +216,8 @@ class JornadaRepository(
         val traslado = actual.traslados.first { it.id == trasladoId }
         val vehiculo = catalogo.obtenerVehiculo(jornada.vehiculoId)
             ?: throw ReglaNegocioException("Vehículo no encontrado")
-        val tarifa = catalogo.obtenerTarifaVigente(traslado.horaSalida)
-            ?: throw ReglaNegocioException("No hay una tarifa de combustible vigente")
+        val tarifa = catalogo.obtenerTarifaVigente(traslado.horaSalida, vehiculo.combustible)
+            ?: throw ReglaNegocioException("No hay una tarifa vigente de ${vehiculo.combustible.etiqueta}")
         val tramo = traslado.tramoId?.let { catalogo.obtenerTramo(it) }
 
         val resultado = CalculadoraCosto.calcular(

@@ -6,6 +6,7 @@ import com.teqmed.teqruta.data.local.entity.Tramo
 import com.teqmed.teqruta.data.local.entity.Usuario
 import com.teqmed.teqruta.data.local.entity.Vehiculo
 import com.teqmed.teqruta.data.remote.DatosRemotos
+import com.teqmed.teqruta.domain.combustible.TipoCombustible
 import com.teqmed.teqruta.domain.model.TipoDestino
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -39,6 +40,9 @@ class CatalogoRepository(private val datos: DatosRemotos) {
             .filter { it.vigenteDesde <= fecha && (it.vigenteHasta == null || it.vigenteHasta > fecha) }
             .maxByOrNull { it.vigenteDesde }
 
-    suspend fun obtenerTarifaVigente(fecha: Long): TarifaCombustible? =
-        datos.catalogo().tarifas.filter { it.vigenteDesde <= fecha }.maxByOrNull { it.vigenteDesde }
+    /** Tarifa de [combustible] vigente en la fecha indicada (milisegundos). */
+    suspend fun obtenerTarifaVigente(fecha: Long, combustible: TipoCombustible): TarifaCombustible? =
+        datos.catalogo().tarifas
+            .filter { it.combustible == combustible && it.vigenteDesde <= fecha }
+            .maxByOrNull { it.vigenteDesde }
 }

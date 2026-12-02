@@ -4,23 +4,25 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.teqmed.teqruta.data.local.entity.Vehiculo
 import com.teqmed.teqruta.data.repository.AdminRepository
+import com.teqmed.teqruta.domain.combustible.TipoCombustible
 import com.teqmed.teqruta.domain.model.TipoVehiculo
 import com.teqmed.teqruta.domain.validation.Validators
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class CampoVehiculo { PATENTE, DESCRIPCION, TIPO, RENDIMIENTO }
+enum class CampoVehiculo { PATENTE, DESCRIPCION, TIPO, COMBUSTIBLE, RENDIMIENTO }
 
 data class VehiculoForm(
     val id: Long = 0,
     val patente: String = "",
     val descripcion: String = "",
     val tipo: TipoVehiculo? = null,
+    val combustible: TipoCombustible? = null,
     val rendimiento: String = "",
     val activo: Boolean = true,
     val errores: Map<CampoVehiculo, String> = emptyMap(),
@@ -51,7 +53,7 @@ class VehiculosViewModel(private val adminRepository: AdminRepository) : ViewMod
     fun editar(v: Vehiculo) {
         form.value = VehiculoForm(
             id = v.id, patente = v.patente, descripcion = v.descripcion, tipo = v.tipo,
-            rendimiento = v.rendimientoKmL.toString(), activo = v.activo
+            combustible = v.combustible, rendimiento = v.rendimientoKmL.toString(), activo = v.activo
         )
     }
 
@@ -63,6 +65,7 @@ class VehiculosViewModel(private val adminRepository: AdminRepository) : ViewMod
     fun onPatenteChange(v: String) = cambiar(CampoVehiculo.PATENTE) { it.copy(patente = v.uppercase()) }
     fun onDescripcionChange(v: String) = cambiar(CampoVehiculo.DESCRIPCION) { it.copy(descripcion = v) }
     fun onTipoChange(v: TipoVehiculo) = cambiar(CampoVehiculo.TIPO) { it.copy(tipo = v) }
+    fun onCombustibleChange(v: TipoCombustible) = cambiar(CampoVehiculo.COMBUSTIBLE) { it.copy(combustible = v) }
     fun onRendimientoChange(v: String) = cambiar(CampoVehiculo.RENDIMIENTO) { it.copy(rendimiento = v) }
 
     fun guardar() {
@@ -81,6 +84,7 @@ class VehiculosViewModel(private val adminRepository: AdminRepository) : ViewMod
             )
             agregar(CampoVehiculo.DESCRIPCION, Validators.requerido(f.descripcion, "Descripción"))
             agregar(CampoVehiculo.TIPO, Validators.seleccion(f.tipo, "un tipo"))
+            agregar(CampoVehiculo.COMBUSTIBLE, Validators.seleccion(f.combustible, "un combustible"))
             agregar(CampoVehiculo.RENDIMIENTO, Validators.decimalPositivo(f.rendimiento, "El rendimiento"))
         }
         if (errores.isNotEmpty()) {
@@ -92,7 +96,7 @@ class VehiculosViewModel(private val adminRepository: AdminRepository) : ViewMod
             adminRepository.guardarVehiculo(
                 Vehiculo(
                     id = f.id, patente = Validators.normalizarPatente(f.patente), descripcion = f.descripcion.trim(),
-                    tipo = f.tipo ?: TipoVehiculo.EMPRESA,
+                    tipo = f.tipo ?: TipoVehiculo.EMPRESA, combustible = f.combustible ?: TipoCombustible.DIESEL,
                     rendimientoKmL = Validators.parsearDecimal(f.rendimiento) ?: 1.0, activo = f.activo
                 )
             )
