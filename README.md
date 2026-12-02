@@ -32,8 +32,8 @@ Para retomar el proyecto (objetivo actual, decisiones y próximos pasos) ver [`d
   - Detalle de la jornada: traslados, km oficiales vs declarados, desviación, costo, GPS y fotos del odómetro.
   - Validar la jornada o rechazarla con un comentario obligatorio.
 - Gerencia: costo de traslados por cliente, técnico y vehículo en un mes (solo jornadas validadas), con el detalle de traslados de cada fila y el % de desviación por técnico.
-- Administrador: mantenedores de destinos, vehículos, tramos oficiales (cada edición crea una versión con fecha de vigencia), tarifa de combustible con historial y usuarios (rol y jefe a cargo). Lo que ya tiene registros se desactiva, no se elimina.
-- Cálculo de costo: km oficiales ÷ rendimiento del vehículo × precio del litro + peaje. Se marca desviación cuando los km declarados superan a los oficiales en más de 15% y en más de 2 km.
+- Administrador: mantenedores de destinos, vehículos (con el combustible que usa cada uno), tramos oficiales (cada edición crea una versión con fecha de vigencia), una tarifa por combustible (93, 95, 97 y diésel) con historial, comparada con el precio de referencia de la CNE, y usuarios (rol y jefe a cargo). Lo que ya tiene registros se desactiva, no se elimina.
+- Cálculo de costo: km oficiales ÷ rendimiento del vehículo × precio del litro del combustible que usa ese vehículo + peaje. Se marca desviación cuando los km declarados superan a los oficiales en más de 15% y en más de 2 km.
 - API REST propia (Flask + SQLite) como única fuente de datos, precargada con datos de ejemplo (sede, clínicas, tramos, vehículos, tarifa, usuarios y seis jornadas en distintos estados). El servidor valida el login y las reglas de negocio y recalcula los costos.
 - Recursos nativos: GPS y cámara.
 - Animaciones: mensajes de error, transiciones entre pantallas, cambios de estado y chips de color.
@@ -105,7 +105,7 @@ Base: `http://10.0.2.2:5000/api` desde el emulador. Todas las llamadas llevan el
 | `GET /catalogos` | Usuarios, vehículos, destinos, tramos y tarifas |
 | `POST /destinos`, `/vehiculos`, `/usuarios` | Mantenedores del administrador: crear (sin `id`), editar y activar/desactivar (con `id`) |
 | `POST /tramos` | Crear un tramo oficial o una nueva versión |
-| `POST /tarifas` | Registrar una tarifa de combustible |
+| `POST /tarifas` | Registrar la tarifa de un combustible |
 | `GET /jornadas?usuarioId=` | Jornadas visibles para el usuario (técnico, jefe o gerencia) |
 | `PUT /jornadas/<uuid>` | Crear o actualizar una jornada con sus traslados: iniciar, registrar salida y llegada, cerrar, validar o rechazar |
 | `GET /vehiculos/<id>/ultimo-km` | Último odómetro conocido del vehículo |
@@ -113,7 +113,7 @@ Base: `http://10.0.2.2:5000/api` desde el emulador. Todas las llamadas llevan el
 
 ### API externa: Comisión Nacional de Energía (CNE)
 
-Se consume con Retrofit directamente desde la app (`data/remote/cne/`), sin pasar por el servidor propio. Se muestra en la pantalla **Tarifa de combustible** del administrador como precio de referencia de la región del Biobío (mediana de las estaciones), y un botón lo copia al formulario.
+Se consume con Retrofit directamente desde la app (`data/remote/cne/`), sin pasar por el servidor propio. En la pantalla **Tarifas de combustible** del administrador, cada combustible muestra su tarifa vigente junto al precio de referencia de la CNE (mediana de los precios informados por las estaciones del Biobío) y cuánto se aleja de él; el botón **Actualizar** abre el formulario de ese combustible con el precio de referencia, y al guardarlo pasa a ser la tarifa con que se costean los traslados de los vehículos que lo usan.
 
 | Método y ruta | Uso |
 |---|---|
