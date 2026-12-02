@@ -1,7 +1,22 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+}
+
+// Credenciales de la API de la CNE: viven en local.properties (que git ignora), nunca en el código.
+//   cne.email=...
+//   cne.password=...
+val propiedadesLocales = Properties().apply {
+    val archivo = rootProject.file("local.properties")
+    if (archivo.exists()) archivo.inputStream().use { load(it) }
+}
+
+fun literalBuildConfig(clave: String): String {
+    val valor = propiedadesLocales.getProperty(clave, "").trim()
+    return "\"" + valor.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 }
 
 android {
@@ -18,6 +33,9 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "CNE_EMAIL", literalBuildConfig("cne.email"))
+        buildConfigField("String", "CNE_PASSWORD", literalBuildConfig("cne.password"))
     }
 
     buildTypes {
@@ -34,6 +52,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
