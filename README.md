@@ -14,9 +14,11 @@ Proyecto de la asignatura Desarrollo de Aplicaciones Móviles (DSY1105), Duoc UC
 
 En desarrollo para la Evaluación Final Transversal (EFT): app Android que lee y escribe todos sus datos a través de una API REST propia.
 
+Para retomar el proyecto (objetivo actual, decisiones y próximos pasos) ver [`docs/ESTADO.md`](docs/ESTADO.md).
+
 ### Funcionalidades implementadas
 
-- Inicio de sesión local con cuatro perfiles (técnico, jefe de servicio, gerencia y administrador) y navegación según el rol.
+- Inicio de sesión validado por el servidor, con cuatro perfiles (técnico, jefe de servicio, gerencia y administrador) y navegación según el rol.
 - Formularios con validación por campo, ícono y mensaje de error.
 - Técnico:
   - Iniciar jornada con vehículo, km inicial, foto del odómetro y ubicación GPS.
@@ -41,7 +43,7 @@ En desarrollo para la Evaluación Final Transversal (EFT): app Android que lee y
 - Filtros del jefe por técnico y rango de fechas (RF-JEF-06).
 - Explicar y volver a pedir los permisos de cámara y ubicación si se rechazan (RF-TEC-15).
 
-El detalle está en [`docs/TeqRuta_notas.md`](docs/TeqRuta_notas.md) (plan de desarrollo) y [`docs/TeqRuta_requisitos.md`](docs/TeqRuta_requisitos.md) (requisitos funcionales).
+El estado y los próximos pasos están en [`docs/ESTADO.md`](docs/ESTADO.md); los requisitos funcionales en [`docs/TeqRuta_requisitos.md`](docs/TeqRuta_requisitos.md) y el plan original de la EP2 en [`docs/TeqRuta_notas.md`](docs/TeqRuta_notas.md).
 
 ## Usuarios de prueba
 
