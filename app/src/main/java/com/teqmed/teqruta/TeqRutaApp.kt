@@ -3,11 +3,13 @@ package com.teqmed.teqruta
 import android.app.Application
 import com.teqmed.teqruta.data.remote.ApiClient
 import com.teqmed.teqruta.data.remote.DatosRemotos
+import com.teqmed.teqruta.data.remote.cne.CneClient
 import com.teqmed.teqruta.data.repository.AdminRepository
 import com.teqmed.teqruta.data.repository.AuthRepository
 import com.teqmed.teqruta.data.repository.CatalogoRepository
 import com.teqmed.teqruta.data.repository.FotoRepository
 import com.teqmed.teqruta.data.repository.JornadaRepository
+import com.teqmed.teqruta.data.repository.PrecioOficialRepository
 import com.teqmed.teqruta.data.repository.ReporteRepository
 import com.teqmed.teqruta.device.LocationProvider
 
@@ -33,6 +35,11 @@ class TeqRutaApp : Application() {
     val reporteRepository by lazy { ReporteRepository(datos) }
 
     val adminRepository by lazy { AdminRepository({ ApiClient.api }, datos) }
+
+    /** Precio oficial de los combustibles desde la API externa de la CNE (no pasa por el servidor propio). */
+    val precioOficialRepository by lazy {
+        PrecioOficialRepository({ CneClient.api }, BuildConfig.CNE_EMAIL, BuildConfig.CNE_PASSWORD)
+    }
 
     val locationProvider by lazy { LocationProvider(this) }
 }

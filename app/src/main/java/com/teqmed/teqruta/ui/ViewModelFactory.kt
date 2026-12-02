@@ -60,7 +60,7 @@ class ViewModelFactory(
             DestinosViewModel::class.java -> DestinosViewModel(app.adminRepository)
             VehiculosViewModel::class.java -> VehiculosViewModel(app.adminRepository)
             TramosViewModel::class.java -> TramosViewModel(app.adminRepository)
-            TarifaViewModel::class.java -> TarifaViewModel(app.adminRepository)
+            TarifaViewModel::class.java -> TarifaViewModel(app.adminRepository, app.precioOficialRepository)
             UsuariosViewModel::class.java -> UsuariosViewModel(usuario(), app.adminRepository)
             else -> throw IllegalArgumentException("ViewModel desconocido: ${modelClass.name}")
         }
