@@ -38,8 +38,20 @@ android {
         buildConfigField("String", "CNE_PASSWORD", literalBuildConfig("cne.password"))
     }
 
+    // Firma del APK de release (EP4). La llave y sus claves van en el repositorio a propósito, porque la
+    // pauta pide entregarlas; en una app real nunca se publicarían.
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file("keystore/teqruta-release.jks")
+            storePassword = "teqruta2026"
+            keyAlias = "teqruta"
+            keyPassword = "teqruta2026"
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
