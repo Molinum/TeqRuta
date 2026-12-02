@@ -1,5 +1,10 @@
 # TeqRuta — Plan de desarrollo (EP2 · DSY1105)
 
+> **Documento histórico.** Este fue el plan de la Evaluación Parcial 2, cuando el docente pidió
+> todo local con Room y sin HTTP. Para la EFT la app pasó a leer y escribir solo a través de una API
+> REST propia, así que varias decisiones de aquí ya no aplican. El estado actual, las decisiones
+> vigentes y los próximos pasos están en [`ESTADO.md`](ESTADO.md).
+
 > App Android para que los técnicos de TEQMED SpA registren sus traslados en terreno,
 > se calcule su costo con tarifas centralizadas y se detecten desviaciones entre la
 > distancia oficial y la declarada.
