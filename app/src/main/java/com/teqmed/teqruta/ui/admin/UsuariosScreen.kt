@@ -17,6 +17,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.teqmed.teqruta.domain.model.Rol
 import com.teqmed.teqruta.ui.components.ConfirmDialog
 import com.teqmed.teqruta.ui.components.DropdownField
+import com.teqmed.teqruta.ui.components.LocalOpciones
 import com.teqmed.teqruta.ui.components.FormDialog
 import com.teqmed.teqruta.ui.components.ValidatedTextField
 
@@ -58,8 +59,8 @@ fun UsuariosScreen(viewModel: UsuariosViewModel, onVolver: () -> Unit) {
                 helper = if (edita) "Déjala vacía para mantener la actual" else "Mínimo 6 caracteres",
                 imeAction = ImeAction.Done, enabled = !f.guardando)
             DropdownField(
-                label = "Rol", options = Rol.entries, selected = f.rol,
-                onSelected = viewModel::onRolChange, optionLabel = { it.etiqueta },
+                label = "Rol", options = LocalOpciones.current.de<Rol>(), selected = f.rol,
+                onSelected = viewModel::onRolChange, optionLabel = LocalOpciones.current::etiqueta,
                 leadingIcon = Icons.Outlined.AdminPanelSettings, error = f.errores[CampoUsuario.ROL],
                 enabled = !f.guardando && !f.esCuentaPropia
             )

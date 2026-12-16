@@ -18,7 +18,30 @@ MINUTO = 60_000
 PRECIOS_LITRO = {"BENCINA_93": 1290.0, "BENCINA_95": 1330.0, "BENCINA_97": 1370.0, "DIESEL": 1010.0}
 
 
+# Opciones de las listas desplegables: (grupo, código, etiqueta). El código es el que guarda la base.
+OPCIONES = [
+    ("ROL", "TECNICO", "Técnico"), ("ROL", "JEFE", "Jefe de servicio"),
+    ("ROL", "GERENCIA", "Gerencia"), ("ROL", "ADMIN", "Administrador"),
+    ("TIPO_DESTINO", "SEDE", "Sede"), ("TIPO_DESTINO", "CLINICA", "Clínica"),
+    ("TIPO_VEHICULO", "EMPRESA", "Empresa"), ("TIPO_VEHICULO", "PARTICULAR", "Particular"),
+    ("COMBUSTIBLE", "BENCINA_93", "Bencina 93"), ("COMBUSTIBLE", "BENCINA_95", "Bencina 95"),
+    ("COMBUSTIBLE", "BENCINA_97", "Bencina 97"), ("COMBUSTIBLE", "DIESEL", "Diésel"),
+    ("MOTIVO_DESVIO", "RUTA_ALTERNATIVA", "Ruta alternativa o tráfico"),
+    ("MOTIVO_DESVIO", "PARADA_ADICIONAL", "Parada adicional"),
+    ("MOTIVO_DESVIO", "ERROR_ODOMETRO", "Error al leer el odómetro"),
+    ("MOTIVO_DESVIO", "TRAYECTO_NUEVO", "Trayecto o cliente nuevo"),
+    ("MOTIVO_DESVIO", "OTRO", "Otro"),
+]
+
+
+def opciones(conn):
+    for orden, (grupo, codigo, etiqueta) in enumerate(OPCIONES):
+        conn.execute("INSERT OR IGNORE INTO opciones (grupo, codigo, etiqueta, orden) VALUES (?, ?, ?, ?)",
+                     (grupo, codigo, etiqueta, orden))
+
+
 def poblar(conn):
+    opciones(conn)
     usuarios(conn)
     vehiculos(conn)
     destinos_y_tramos(conn)

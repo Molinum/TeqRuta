@@ -17,6 +17,7 @@ import com.teqmed.teqruta.domain.combustible.TipoCombustible
 import com.teqmed.teqruta.domain.model.TipoVehiculo
 import com.teqmed.teqruta.ui.components.ConfirmDialog
 import com.teqmed.teqruta.ui.components.DropdownField
+import com.teqmed.teqruta.ui.components.LocalOpciones
 import com.teqmed.teqruta.ui.components.FormDialog
 import com.teqmed.teqruta.ui.components.ValidatedTextField
 
@@ -50,13 +51,13 @@ fun VehiculosScreen(viewModel: VehiculosViewModel, onVolver: () -> Unit) {
             ValidatedTextField(f.descripcion, viewModel::onDescripcionChange, "Descripción", Icons.Outlined.DirectionsCar,
                 error = f.errores[CampoVehiculo.DESCRIPCION], enabled = !f.guardando)
             DropdownField(
-                label = "Tipo", options = TipoVehiculo.entries, selected = f.tipo,
-                onSelected = viewModel::onTipoChange, optionLabel = { it.etiqueta },
+                label = "Tipo", options = LocalOpciones.current.de<TipoVehiculo>(), selected = f.tipo,
+                onSelected = viewModel::onTipoChange, optionLabel = LocalOpciones.current::etiqueta,
                 leadingIcon = Icons.Outlined.Category, error = f.errores[CampoVehiculo.TIPO], enabled = !f.guardando
             )
             DropdownField(
-                label = "Combustible", options = TipoCombustible.entries, selected = f.combustible,
-                onSelected = viewModel::onCombustibleChange, optionLabel = { it.etiqueta },
+                label = "Combustible", options = LocalOpciones.current.de<TipoCombustible>(), selected = f.combustible,
+                onSelected = viewModel::onCombustibleChange, optionLabel = LocalOpciones.current::etiqueta,
                 leadingIcon = Icons.Outlined.LocalGasStation, error = f.errores[CampoVehiculo.COMBUSTIBLE],
                 enabled = !f.guardando
             )

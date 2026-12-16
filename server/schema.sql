@@ -129,3 +129,13 @@ CREATE TABLE IF NOT EXISTS codigos_recuperacion (
     expira INTEGER NOT NULL,
     intentos INTEGER NOT NULL DEFAULT 0
 );
+
+-- Opciones de las listas desplegables de la app (roles, tipos, combustibles, motivos). La app
+-- las baja con el catálogo; el servidor valida contra esta tabla.
+CREATE TABLE IF NOT EXISTS opciones (
+    grupo TEXT NOT NULL,
+    codigo TEXT NOT NULL,
+    etiqueta TEXT NOT NULL,
+    orden INTEGER NOT NULL,
+    PRIMARY KEY (grupo, codigo)
+);

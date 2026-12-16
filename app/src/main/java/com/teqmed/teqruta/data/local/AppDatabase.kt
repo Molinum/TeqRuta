@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.teqmed.teqruta.data.local.dao.DestinoDao
 import com.teqmed.teqruta.data.local.dao.JornadaDao
+import com.teqmed.teqruta.data.local.dao.OpcionDao
 import com.teqmed.teqruta.data.local.dao.TarifaDao
 import com.teqmed.teqruta.data.local.dao.TramoDao
 import com.teqmed.teqruta.data.local.dao.TrasladoDao
@@ -13,6 +14,7 @@ import com.teqmed.teqruta.data.local.dao.UsuarioDao
 import com.teqmed.teqruta.data.local.dao.VehiculoDao
 import com.teqmed.teqruta.data.local.entity.Destino
 import com.teqmed.teqruta.data.local.entity.Jornada
+import com.teqmed.teqruta.data.local.entity.Opcion
 import com.teqmed.teqruta.data.local.entity.TarifaCombustible
 import com.teqmed.teqruta.data.local.entity.Tramo
 import com.teqmed.teqruta.data.local.entity.Traslado
@@ -27,9 +29,10 @@ import com.teqmed.teqruta.data.local.entity.Vehiculo
         Tramo::class,
         TarifaCombustible::class,
         Jornada::class,
-        Traslado::class
+        Traslado::class,
+        Opcion::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -40,6 +43,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun tarifaDao(): TarifaDao
     abstract fun jornadaDao(): JornadaDao
     abstract fun trasladoDao(): TrasladoDao
+    abstract fun opcionDao(): OpcionDao
 
     companion object {
         @Volatile

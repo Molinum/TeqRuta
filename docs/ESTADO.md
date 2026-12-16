@@ -12,6 +12,11 @@ Entrega de la **Evaluación Final Transversal (EFT)** de DSY1105. Las pautas est
 [`Ev. Parcial 4_Encargo_Estudiante_ DSY1105.pdf`](Ev.%20Parcial%204_Encargo_Estudiante_%20DSY1105.pdf).
 Indicaciones del docente que mandan sobre la pauta:
 
+- Debe funcionar de punta a punta desde la API, **incluidas las listas desplegables**: todas se
+  llenan con el catálogo de la API (las opciones fijas están en la tabla `opciones` del servidor).
+- Deben correr las 5 pruebas unitarias: `./gradlew testDebugUnitTest --tests "*PruebasClave"`.
+- Mostrar el APK firmado: `apk/TeqRuta-release.apk`, firmado con `keystore/teqruta-release.jks`.
+
 - La tecnología del servidor es libre (se usa Flask + SQLite en vez de Spring Boot).
 - Bastan **5 pruebas unitarias importantes** que se puedan explicar: ver
   [`PRUEBAS_CLAVE.md`](PRUEBAS_CLAVE.md).
@@ -38,7 +43,7 @@ requisitos funcionales en [`TeqRuta_requisitos.md`](TeqRuta_requisitos.md).
 - **API externa:** precio de combustibles de la CNE con Retrofit, en la pantalla de tarifas.
 - **Recursos nativos:** GPS y cámara.
 - **APK firmado:** `apk/TeqRuta-release.apk` con la llave de `keystore/`.
-- **Pruebas:** app (`./gradlew testDebugUnitTest`) y API (`server/test_app.py`, 13).
+- **Pruebas:** las 5 clave (`PruebasClave`), el resto de la app (`./gradlew testDebugUnitTest`) y la API (`server/test_app.py`, 14).
 
 Requisitos EFT del caso (§7 de los requisitos):
 

@@ -1,6 +1,7 @@
 package com.teqmed.teqruta.data.remote
 
 import com.teqmed.teqruta.data.local.entity.Destino
+import com.teqmed.teqruta.data.local.entity.Opcion
 import com.teqmed.teqruta.data.local.entity.TarifaCombustible
 import com.teqmed.teqruta.data.local.entity.Tramo
 import com.teqmed.teqruta.data.local.entity.Usuario
@@ -124,7 +125,9 @@ data class CatalogosDto(
     val vehiculos: List<Vehiculo>,
     val destinos: List<Destino>,
     val tramos: List<Tramo>,
-    val tarifas: List<TarifaCombustible>
+    val tarifas: List<TarifaCombustible>,
+    /** Opciones de las listas desplegables. */
+    val opciones: List<Opcion> = emptyList()
 )
 
 data class JornadasDto(

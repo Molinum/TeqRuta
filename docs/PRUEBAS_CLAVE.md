@@ -5,11 +5,17 @@ cubren las decisiones más importantes y son las que conviene mostrar y explicar
 Todas son pruebas unitarias con JUnit sobre lógica pura de Kotlin (sin Android, sin red y sin
 base de datos), por eso corren en segundos:
 
+Las cinco juntas, y solo ellas (la clase `PruebasClave` las agrupa en una suite de JUnit):
+
 ```
-./gradlew testDebugUnitTest
+./gradlew testDebugUnitTest --tests "*PruebasClave"
 ```
 
-Para correr solo una: `./gradlew testDebugUnitTest --tests "*CalculadoraCostoTest"`.
+El resultado queda en `app/build/reports/tests/testDebugUnitTest/index.html`. Todas las pruebas
+de la app: `./gradlew testDebugUnitTest`. Solo una: `./gradlew testDebugUnitTest --tests "*CalculadoraCostoTest"`.
+
+En Android Studio: abrir `app/src/test/java/com/teqmed/teqruta/PruebasClave.kt` y presionar el
+triángulo verde junto a la clase.
 
 ## 1. El costo se paga por los km oficiales — `CalculadoraCostoTest`
 
@@ -75,7 +81,7 @@ usa y el Composable solo muestra el mensaje. Por eso se puede probar sin abrir l
 
 ## Y en el servidor
 
-`server/test_app.py` prueba la API sobre una base temporal (13 pruebas). Las más relevantes para
+`server/test_app.py` prueba la API sobre una base temporal (14 pruebas). Las más relevantes para
 explicar: `test_cada_rol_solo_hace_lo_suyo` (permisos por rol con el token de sesión),
 `test_el_jefe_valida_sin_poder_cambiar_lo_que_registro_el_tecnico` y
 `test_el_servidor_calcula_el_costo_y_exige_motivo_si_hay_desviacion`.

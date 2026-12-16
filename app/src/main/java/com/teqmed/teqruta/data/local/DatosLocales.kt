@@ -7,6 +7,7 @@ import com.teqmed.teqruta.data.remote.CatalogosDto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /** Jornada con sus traslados. */
 data class JornadaConTraslados(val jornada: Jornada, val traslados: List<Traslado>)
@@ -35,6 +36,9 @@ class DatosLocales(
     }
 
     suspend fun catalogo(): CatalogosDto = observarCatalogo().first()
+
+    /** Opciones de las listas desplegables, tal como las bajó la última sincronización. */
+    fun observarOpciones(): Flow<Opciones> = db.opcionDao().observarTodas().map(::Opciones)
 
     // ------------------------------------------------------------------ jornadas
 
