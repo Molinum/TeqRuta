@@ -8,6 +8,9 @@ const val ARG_JORNADA_ID = "jornadaId"
 /** Rutas de navegación. Cada perfil tiene sus rutas bajo su propio prefijo. */
 object Routes {
     const val LOGIN = "login"
+    const val REGISTRO = "registro"
+    const val RECUPERAR = "recuperar"
+    const val PERFIL = "perfil"
 
     const val TECNICO_INICIO = "tecnico/inicio"
     const val TECNICO_INICIAR_JORNADA = "tecnico/iniciar-jornada"

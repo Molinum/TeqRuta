@@ -3,6 +3,10 @@ package com.teqmed.teqruta.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.teqmed.teqruta.TeqRutaApp
+import com.teqmed.teqruta.data.local.entity.Usuario
+import com.teqmed.teqruta.ui.cuenta.PerfilViewModel
+import com.teqmed.teqruta.ui.cuenta.RecuperarViewModel
+import com.teqmed.teqruta.ui.cuenta.RegistroViewModel
 import com.teqmed.teqruta.ui.auth.LoginViewModel
 import com.teqmed.teqruta.ui.admin.DestinosViewModel
 import com.teqmed.teqruta.ui.admin.TarifaViewModel
@@ -32,6 +36,13 @@ class ViewModelFactory(
 
     fun conJornada(id: Long) = ViewModelFactory(app, usuarioId, id)
 
+    /** El perfil parte con los datos del usuario y avisa a la sesión cuando cambian. */
+    fun perfil(usuario: Usuario, alActualizar: (Usuario) -> Unit) = object : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            PerfilViewModel(usuario, app.cuentaRepository, alActualizar) as T
+    }
+
     private fun usuario(): Long = requireNotNull(usuarioId) { "Este ViewModel requiere un usuario" }
 
     private fun jornada(): Long = requireNotNull(jornadaId) { "Este ViewModel requiere una jornada" }
@@ -41,6 +52,8 @@ class ViewModelFactory(
         val viewModel: ViewModel = when (modelClass) {
             SessionViewModel::class.java -> SessionViewModel(app.authRepository)
             LoginViewModel::class.java -> LoginViewModel(app.authRepository)
+            RegistroViewModel::class.java -> RegistroViewModel(app.cuentaRepository)
+            RecuperarViewModel::class.java -> RecuperarViewModel(app.cuentaRepository)
             TecnicoHomeViewModel::class.java -> TecnicoHomeViewModel(
                 usuario(), app.jornadaRepository, app.catalogoRepository, app.locationProvider
             )

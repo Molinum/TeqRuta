@@ -27,9 +27,11 @@ fun UsuariosScreen(viewModel: UsuariosViewModel, onVolver: () -> Unit) {
     MantenedorScaffold("Usuarios", onVolver, viewModel::nuevo, estado.mensaje) {
         items(estado.usuarios, key = { it.id }) { u ->
             val jefe = estado.nombreDe(u.jefeId)?.let { " · Jefe: $it" }.orEmpty()
+            // Cuenta creada desde "Crear cuenta": se aprueba asignándole un jefe y activándola
+            val pendiente = if (!u.activo && u.rol == Rol.TECNICO && u.jefeId == null) " · Pendiente de aprobación" else ""
             ItemMantenedor(
                 titulo = u.nombre,
-                detalle = "${u.email} · ${u.rol.etiqueta}$jefe",
+                detalle = "${u.email} · ${u.rol.etiqueta}$jefe$pendiente",
                 activo = u.activo,
                 onEditar = { viewModel.editar(u) },
                 onCambiarActivo = { viewModel.pedirCambioActivo(u) },

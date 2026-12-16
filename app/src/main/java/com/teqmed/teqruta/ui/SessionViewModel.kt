@@ -33,6 +33,11 @@ class SessionViewModel(private val auth: AuthRepository) : ViewModel() {
         _usuario.value = usuario
     }
 
+    /** Después de modificar el perfil, para que las pantallas muestren el nombre nuevo. */
+    fun actualizarUsuario(usuario: Usuario) {
+        _usuario.value = usuario
+    }
+
     fun cerrarSesion() {
         _usuario.value = null
         viewModelScope.launch { auth.cerrarSesion() }

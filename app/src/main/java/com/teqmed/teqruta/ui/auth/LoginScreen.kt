@@ -30,6 +30,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -52,7 +54,9 @@ import com.teqmed.teqruta.ui.theme.TeqRutaTheme
 @Composable
 fun LoginScreen(
     viewModel: LoginViewModel,
-    onLoginExitoso: (Usuario) -> Unit
+    onLoginExitoso: (Usuario) -> Unit,
+    onCrearCuenta: () -> Unit = {},
+    onRecuperar: () -> Unit = {}
 ) {
     val estado by viewModel.estado.collectAsState()
 
@@ -67,7 +71,9 @@ fun LoginScreen(
         estado = estado,
         onEmailChange = viewModel::onEmailChange,
         onPasswordChange = viewModel::onPasswordChange,
-        onSubmit = viewModel::onSubmit
+        onSubmit = viewModel::onSubmit,
+        onCrearCuenta = onCrearCuenta,
+        onRecuperar = onRecuperar
     )
 }
 
@@ -76,7 +82,9 @@ private fun LoginContent(
     estado: LoginFormState,
     onEmailChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
-    onSubmit: () -> Unit
+    onSubmit: () -> Unit,
+    onCrearCuenta: () -> Unit = {},
+    onRecuperar: () -> Unit = {}
 ) {
     val focusManager = LocalFocusManager.current
 
@@ -178,6 +186,10 @@ private fun LoginContent(
                                 Text("Ingresar")
                             }
                         }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = onRecuperar, enabled = !estado.cargando) { Text("¿Olvidaste tu contraseña?") }
+                        TextButton(onClick = onCrearCuenta, enabled = !estado.cargando) { Text("Crear cuenta") }
                     }
                 }
             }

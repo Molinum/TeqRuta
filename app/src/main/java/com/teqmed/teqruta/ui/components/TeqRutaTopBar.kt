@@ -13,14 +13,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 
+/** Abre la pantalla del perfil propio; la entrega la navegación. */
+val LocalAbrirPerfil = staticCompositionLocalOf<(() -> Unit)?> { null }
+
 /**
- * Barra superior común. Muestra el botón de volver si se entrega [onVolver] y el de cerrar
- * sesión (con confirmación) si se entrega [onCerrarSesion].
+ * Barra superior común. Muestra el botón de volver si se entrega [onVolver]. En las pantallas
+ * de inicio de cada rol (las que entregan [onCerrarSesion]) muestra además sincronizar, mi
+ * perfil y cerrar sesión (con confirmación).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,6 +62,12 @@ fun TeqRutaTopBar(
         actions = {
             if (onCerrarSesion != null) BotonActualizar()
             acciones()
+            val abrirPerfil = LocalAbrirPerfil.current
+            if (onCerrarSesion != null && abrirPerfil != null) {
+                IconButton(onClick = abrirPerfil) {
+                    Icon(Icons.Outlined.AccountCircle, contentDescription = "Mi perfil")
+                }
+            }
             if (onCerrarSesion != null) {
                 IconButton(onClick = { confirmarSalida = true }) {
                     Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = "Cerrar sesión")
