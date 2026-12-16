@@ -1,6 +1,6 @@
 package com.teqmed.teqruta.data.repository
 
-import com.teqmed.teqruta.data.remote.DatosRemotos
+import com.teqmed.teqruta.data.local.DatosLocales
 import com.teqmed.teqruta.domain.model.EstadoJornada
 import com.teqmed.teqruta.domain.model.MarcaTraslado
 import com.teqmed.teqruta.domain.model.TipoDestino
@@ -8,8 +8,8 @@ import com.teqmed.teqruta.domain.reporte.LineaCosto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
-/** Datos para los reportes de costo de gerencia, desde la API. Solo considera jornadas validadas (RN-12). */
-class ReporteRepository(private val datos: DatosRemotos) {
+/** Datos para los reportes de costo de gerencia, desde la copia local. Solo considera jornadas validadas (RN-12). */
+class ReporteRepository(private val datos: DatosLocales) {
 
     /**
      * Traslados completados con salida en [desde, hasta). El traslado de regreso a la sede se

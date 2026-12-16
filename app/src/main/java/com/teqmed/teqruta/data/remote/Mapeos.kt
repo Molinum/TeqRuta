@@ -20,8 +20,9 @@ fun Traslado.aDto() = TrasladoDto(
     desviacionPct = desviacionPct, marca = marca, motivoTipo = motivoTipo, motivoDetalle = motivoDetalle
 )
 
-fun JornadaDto.aEntidad() = Jornada(
-    id = id, uuid = uuid, tecnicoId = tecnicoId, vehiculoId = vehiculoId, inicio = inicio, fin = fin,
+/** [idLocal] es el id de la jornada en el teléfono, o 0 para que Room asigne uno. */
+fun JornadaDto.aEntidad(idLocal: Long) = Jornada(
+    id = idLocal, uuid = uuid, tecnicoId = tecnicoId, vehiculoId = vehiculoId, inicio = inicio, fin = fin,
     kmInicial = kmInicial, kmFinal = kmFinal, fotoInicioUri = fotoInicioUri, fotoCierreUri = fotoCierreUri,
     latInicio = latInicio, lonInicio = lonInicio, estado = estado, comentarioJefe = comentarioJefe,
     validacionAutomatica = validacionAutomatica,
@@ -29,8 +30,9 @@ fun JornadaDto.aEntidad() = Jornada(
     pendienteSync = false
 )
 
-fun TrasladoDto.aEntidad(jornadaId: Long) = Traslado(
-    id = id, uuid = uuid, jornadaId = jornadaId, orden = orden, origenId = origenId, destinoId = destinoId,
+/** Los ids del servidor no se usan en el teléfono: los traslados se reconocen por su uuid. */
+fun TrasladoDto.aEntidad(jornadaId: Long, idLocal: Long) = Traslado(
+    id = idLocal, uuid = uuid, jornadaId = jornadaId, orden = orden, origenId = origenId, destinoId = destinoId,
     tramoId = tramoId, horaSalida = horaSalida, horaLlegada = horaLlegada, kmInicio = kmInicio,
     kmFin = kmFin, latSalida = latSalida, lonSalida = lonSalida, latLlegada = latLlegada,
     lonLlegada = lonLlegada, fotoUri = fotoUri, kmOficialUsado = kmOficialUsado, peajeUsado = peajeUsado,

@@ -8,6 +8,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
@@ -45,6 +51,15 @@ fun TeqRutaNavGraph(
     navController: NavHostController = rememberNavController()
 ) {
     val usuario by sesion.usuario.collectAsState()
+    val restaurando by sesion.restaurando.collectAsState()
+
+    // Mientras se busca la sesión guardada no se muestra nada, para no hacer parpadear el login
+    if (restaurando) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
+    // Con una sesión guardada la app abre directo en el inicio del rol, aunque no haya conexión
+    val inicio = remember { usuario?.let { Routes.inicioDe(it.rol) } ?: Routes.LOGIN }
 
     val cerrarSesion: () -> Unit = {
         sesion.cerrarSesion()
@@ -55,7 +70,7 @@ fun TeqRutaNavGraph(
 
     NavHost(
         navController = navController,
-        startDestination = Routes.LOGIN,
+        startDestination = inicio,
         enterTransition = {
             slideIntoContainer(SlideDirection.Start, tween(DURACION_TRANSICION)) + fadeIn(tween(DURACION_TRANSICION))
         },

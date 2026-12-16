@@ -48,4 +48,7 @@ interface TramoDao {
         """
     )
     fun observarTodosConNombres(): Flow<List<TramoConNombres>>
+
+    @Query("SELECT * FROM tramos")
+    fun observarTodos(): Flow<List<Tramo>>
 }

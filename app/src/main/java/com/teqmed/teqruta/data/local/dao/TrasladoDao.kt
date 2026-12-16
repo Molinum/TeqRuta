@@ -79,4 +79,10 @@ interface TrasladoDao {
         """
     )
     fun observarReporte(desde: Long, hasta: Long): Flow<List<TrasladoReporte>>
+
+    @Query("SELECT * FROM traslados")
+    fun observarTodos(): Flow<List<Traslado>>
+
+    @Query("SELECT * FROM traslados WHERE uuid = :uuid LIMIT 1")
+    suspend fun obtenerPorUuid(uuid: String): Traslado?
 }

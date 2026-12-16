@@ -5,14 +5,14 @@ import com.teqmed.teqruta.data.local.entity.TarifaCombustible
 import com.teqmed.teqruta.data.local.entity.Tramo
 import com.teqmed.teqruta.data.local.entity.Usuario
 import com.teqmed.teqruta.data.local.entity.Vehiculo
-import com.teqmed.teqruta.data.remote.DatosRemotos
+import com.teqmed.teqruta.data.local.DatosLocales
 import com.teqmed.teqruta.domain.combustible.TipoCombustible
 import com.teqmed.teqruta.domain.model.TipoDestino
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** Datos maestros desde la API: destinos, vehículos, tramos oficiales y tarifas de combustible. */
-class CatalogoRepository(private val datos: DatosRemotos) {
+/** Datos maestros (copia local del catálogo del servidor): destinos, vehículos, tramos oficiales y tarifas. */
+class CatalogoRepository(private val datos: DatosLocales) {
 
     fun observarDestinosActivos(): Flow<List<Destino>> = datos.observarCatalogo().map { catalogo ->
         catalogo.destinos.filter { it.activo }.sortedWith(compareBy({ it.ciudad }, { it.nombre }))
