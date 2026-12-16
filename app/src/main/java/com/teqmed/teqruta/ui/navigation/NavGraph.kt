@@ -29,6 +29,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.teqmed.teqruta.data.local.entity.Usuario
 import com.teqmed.teqruta.domain.model.Rol
+import com.teqmed.teqruta.domain.perfil.Perfil
 import com.teqmed.teqruta.ui.SessionViewModel
 import com.teqmed.teqruta.ui.ViewModelFactory
 import com.teqmed.teqruta.ui.auth.LoginScreen
@@ -121,6 +122,7 @@ fun TeqRutaNavGraph(
                     PerfilScreen(
                         viewModel = viewModel(factory = factory.perfil(actual, sesion::actualizarUsuario)),
                         rol = actual.rol.etiqueta,
+                        permisos = Perfil.de(actual.rol, actual.id).permisos,
                         onVolver = { navController.popBackStack() }
                     )
                 }
@@ -129,7 +131,7 @@ fun TeqRutaNavGraph(
             composable(Routes.TECNICO_INICIO) {
                 RequiereRol(usuario, Rol.TECNICO, onNoAutorizado = cerrarSesion) { actual ->
                     TecnicoHomeScreen(
-                        viewModel = viewModel(factory = factory.conUsuario(actual.id)),
+                        viewModel = viewModel(factory = factory.conUsuario(actual)),
                         subtitulo = subtituloDe(actual),
                         onIniciarJornada = { navController.navigate(Routes.TECNICO_INICIAR_JORNADA) },
                         onSalir = { navController.navigate(Routes.TECNICO_SALIDA) },
@@ -143,7 +145,7 @@ fun TeqRutaNavGraph(
             composable(Routes.TECNICO_INICIAR_JORNADA) {
                 RequiereRol(usuario, Rol.TECNICO, onNoAutorizado = cerrarSesion) { actual ->
                     IniciarJornadaScreen(
-                        viewModel = viewModel(factory = factory.conUsuario(actual.id)),
+                        viewModel = viewModel(factory = factory.conUsuario(actual)),
                         onVolver = { navController.popBackStack() },
                         onJornadaIniciada = { navController.popBackStack() }
                     )
@@ -153,7 +155,7 @@ fun TeqRutaNavGraph(
             composable(Routes.TECNICO_SALIDA) {
                 RequiereRol(usuario, Rol.TECNICO, onNoAutorizado = cerrarSesion) { actual ->
                     RegistrarSalidaScreen(
-                        viewModel = viewModel(factory = factory.conUsuario(actual.id)),
+                        viewModel = viewModel(factory = factory.conUsuario(actual)),
                         onVolver = { navController.popBackStack() },
                         onSalidaRegistrada = { navController.popBackStack() }
                     )
@@ -163,7 +165,7 @@ fun TeqRutaNavGraph(
             composable(Routes.TECNICO_LLEGADA) {
                 RequiereRol(usuario, Rol.TECNICO, onNoAutorizado = cerrarSesion) { actual ->
                     RegistrarLlegadaScreen(
-                        viewModel = viewModel(factory = factory.conUsuario(actual.id)),
+                        viewModel = viewModel(factory = factory.conUsuario(actual)),
                         onVolver = { navController.popBackStack() }
                     )
                 }
@@ -172,7 +174,7 @@ fun TeqRutaNavGraph(
             composable(Routes.TECNICO_HISTORIAL) {
                 RequiereRol(usuario, Rol.TECNICO, onNoAutorizado = cerrarSesion) { actual ->
                     HistorialScreen(
-                        viewModel = viewModel(factory = factory.conUsuario(actual.id)),
+                        viewModel = viewModel(factory = factory.conUsuario(actual)),
                         onVolver = { navController.popBackStack() },
                         onAbrirJornada = { navController.navigate(Routes.tecnicoJornada(it)) }
                     )
@@ -182,7 +184,7 @@ fun TeqRutaNavGraph(
             composable(Routes.TECNICO_JORNADA, arguments = argumentoJornada) { entrada ->
                 RequiereRol(usuario, Rol.TECNICO, onNoAutorizado = cerrarSesion) { actual ->
                     JornadaDetalleScreen(
-                        viewModel = viewModel(factory = factory.conUsuario(actual.id).conJornada(entrada.jornadaId())),
+                        viewModel = viewModel(factory = factory.conUsuario(actual).conJornada(entrada.jornadaId())),
                         onVolver = { navController.popBackStack() }
                     )
                 }
@@ -191,7 +193,7 @@ fun TeqRutaNavGraph(
             composable(Routes.JEFE_INICIO) {
                 RequiereRol(usuario, Rol.JEFE, onNoAutorizado = cerrarSesion) { actual ->
                     JefeInicioScreen(
-                        viewModel = viewModel(factory = factory.conUsuario(actual.id)),
+                        viewModel = viewModel(factory = factory.conUsuario(actual)),
                         subtitulo = subtituloDe(actual),
                         onAbrirJornada = { navController.navigate(Routes.jefeJornada(it)) },
                         onCerrarSesion = cerrarSesion
@@ -202,7 +204,7 @@ fun TeqRutaNavGraph(
             composable(Routes.JEFE_JORNADA, arguments = argumentoJornada) { entrada ->
                 RequiereRol(usuario, Rol.JEFE, onNoAutorizado = cerrarSesion) { actual ->
                     JornadaDetalleScreen(
-                        viewModel = viewModel(factory = factory.conUsuario(actual.id).conJornada(entrada.jornadaId())),
+                        viewModel = viewModel(factory = factory.conUsuario(actual).conJornada(entrada.jornadaId())),
                         onVolver = { navController.popBackStack() }
                     )
                 }
@@ -234,31 +236,31 @@ fun TeqRutaNavGraph(
 
             composable(Routes.ADMIN_DESTINOS) {
                 RequiereRol(usuario, Rol.ADMIN, onNoAutorizado = cerrarSesion) { actual ->
-                    DestinosScreen(viewModel(factory = factory.conUsuario(actual.id))) { navController.popBackStack() }
+                    DestinosScreen(viewModel(factory = factory.conUsuario(actual))) { navController.popBackStack() }
                 }
             }
 
             composable(Routes.ADMIN_VEHICULOS) {
                 RequiereRol(usuario, Rol.ADMIN, onNoAutorizado = cerrarSesion) { actual ->
-                    VehiculosScreen(viewModel(factory = factory.conUsuario(actual.id))) { navController.popBackStack() }
+                    VehiculosScreen(viewModel(factory = factory.conUsuario(actual))) { navController.popBackStack() }
                 }
             }
 
             composable(Routes.ADMIN_TRAMOS) {
                 RequiereRol(usuario, Rol.ADMIN, onNoAutorizado = cerrarSesion) { actual ->
-                    TramosScreen(viewModel(factory = factory.conUsuario(actual.id))) { navController.popBackStack() }
+                    TramosScreen(viewModel(factory = factory.conUsuario(actual))) { navController.popBackStack() }
                 }
             }
 
             composable(Routes.ADMIN_TARIFA) {
                 RequiereRol(usuario, Rol.ADMIN, onNoAutorizado = cerrarSesion) { actual ->
-                    TarifaScreen(viewModel(factory = factory.conUsuario(actual.id))) { navController.popBackStack() }
+                    TarifaScreen(viewModel(factory = factory.conUsuario(actual))) { navController.popBackStack() }
                 }
             }
 
             composable(Routes.ADMIN_USUARIOS) {
                 RequiereRol(usuario, Rol.ADMIN, onNoAutorizado = cerrarSesion) { actual ->
-                    UsuariosScreen(viewModel(factory = factory.conUsuario(actual.id))) { navController.popBackStack() }
+                    UsuariosScreen(viewModel(factory = factory.conUsuario(actual))) { navController.popBackStack() }
                 }
             }
         }

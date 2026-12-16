@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.teqmed.teqruta.data.local.entity.JornadaResumen
 import com.teqmed.teqruta.data.repository.JornadaRepository
+import com.teqmed.teqruta.domain.perfil.Perfil
 import com.teqmed.teqruta.domain.model.EstadoJornada
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,12 +28,12 @@ data class JefeInicioState(
 )
 
 /** Jornadas de los técnicos a cargo del jefe (RN-15), con las que tienen alertas primero (RF-JEF-02). */
-class JefeInicioViewModel(jefeId: Long, jornadaRepository: JornadaRepository) : ViewModel() {
+class JefeInicioViewModel(perfil: Perfil, jornadaRepository: JornadaRepository) : ViewModel() {
 
     private val filtro = MutableStateFlow(FiltroJornadas.POR_VALIDAR)
 
     val estado: StateFlow<JefeInicioState> = combine(
-        jornadaRepository.observarResumenesDeJefe(jefeId),
+        jornadaRepository.observarResumenes(perfil),
         filtro
     ) { todas, filtroActual ->
         val visibles = todas

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.teqmed.teqruta.TeqRutaApp
 import com.teqmed.teqruta.data.local.entity.Usuario
+import com.teqmed.teqruta.domain.perfil.Perfil
 import com.teqmed.teqruta.ui.cuenta.PerfilViewModel
 import com.teqmed.teqruta.ui.cuenta.RecuperarViewModel
 import com.teqmed.teqruta.ui.cuenta.RegistroViewModel
@@ -28,13 +29,13 @@ import com.teqmed.teqruta.ui.tecnico.TecnicoHomeViewModel
  */
 class ViewModelFactory(
     private val app: TeqRutaApp,
-    private val usuarioId: Long? = null,
+    private val usuario: Usuario? = null,
     private val jornadaId: Long? = null
 ) : ViewModelProvider.Factory {
 
-    fun conUsuario(id: Long) = ViewModelFactory(app, id, jornadaId)
+    fun conUsuario(usuario: Usuario) = ViewModelFactory(app, usuario, jornadaId)
 
-    fun conJornada(id: Long) = ViewModelFactory(app, usuarioId, id)
+    fun conJornada(id: Long) = ViewModelFactory(app, usuario, id)
 
     /** El perfil parte con los datos del usuario y avisa a la sesión cuando cambian. */
     fun perfil(usuario: Usuario, alActualizar: (Usuario) -> Unit) = object : ViewModelProvider.Factory {
@@ -43,7 +44,11 @@ class ViewModelFactory(
             PerfilViewModel(usuario, app.cuentaRepository, alActualizar) as T
     }
 
-    private fun usuario(): Long = requireNotNull(usuarioId) { "Este ViewModel requiere un usuario" }
+    private fun usuario(): Long = requireNotNull(usuario) { "Este ViewModel requiere un usuario" }.id
+
+    /** Perfil del usuario: decide qué jornadas ve y qué puede hacer con ellas. */
+    private fun perfil(): Perfil = requireNotNull(usuario) { "Este ViewModel requiere un usuario" }
+        .let { Perfil.de(it.rol, it.id) }
 
     private fun jornada(): Long = requireNotNull(jornadaId) { "Este ViewModel requiere una jornada" }
 
@@ -65,10 +70,10 @@ class ViewModelFactory(
             )
             RegistrarLlegadaViewModel::class.java ->
                 RegistrarLlegadaViewModel(usuario(), app.jornadaRepository, app.locationProvider)
-            HistorialViewModel::class.java -> HistorialViewModel(usuario(), app.jornadaRepository)
+            HistorialViewModel::class.java -> HistorialViewModel(perfil(), app.jornadaRepository)
             JornadaDetalleViewModel::class.java ->
-                JornadaDetalleViewModel(usuario(), jornada(), app.jornadaRepository)
-            JefeInicioViewModel::class.java -> JefeInicioViewModel(usuario(), app.jornadaRepository)
+                JornadaDetalleViewModel(perfil(), jornada(), app.jornadaRepository)
+            JefeInicioViewModel::class.java -> JefeInicioViewModel(perfil(), app.jornadaRepository)
             GerenciaViewModel::class.java -> GerenciaViewModel(app.reporteRepository)
             DestinosViewModel::class.java -> DestinosViewModel(app.adminRepository)
             VehiculosViewModel::class.java -> VehiculosViewModel(app.adminRepository)

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.teqmed.teqruta.data.local.entity.JornadaResumen
 import com.teqmed.teqruta.data.local.entity.TrasladoConNombres
 import com.teqmed.teqruta.data.repository.JornadaRepository
+import com.teqmed.teqruta.domain.perfil.Perfil
 import com.teqmed.teqruta.domain.model.EstadoJornada
 import com.teqmed.teqruta.domain.validation.Validators
 import com.teqmed.teqruta.domain.validation.esValido
@@ -32,10 +33,10 @@ data class JornadaDetalleState(
     val cargando: Boolean = true,
     val resumen: JornadaResumen? = null,
     val traslados: List<TrasladoConNombres> = emptyList(),
-    /** El usuario no es el técnico de la jornada ni su jefe (RN-15). */
+    /** El perfil del usuario no puede ver esta jornada (RN-15). */
     val noAutorizado: Boolean = false,
     /** El jefe del técnico ve costos, km oficiales y desviación; el técnico no. */
-    val esJefe: Boolean = false,
+    val veCostos: Boolean = false,
     /** Solo se puede revisar una jornada Cerrada (RN-10). */
     val puedeRevisar: Boolean = false,
     val confirmandoValidar: Boolean = false,
@@ -48,9 +49,12 @@ data class JornadaDetalleState(
     val revisada: Boolean = false
 )
 
-/** Detalle de una jornada para su técnico (solo lectura) o para su jefe (con validar y rechazar). */
+/**
+ * Detalle de una jornada. Lo que se muestra y se permite lo decide el [perfil]: el técnico la ve
+ * en modo lectura y su jefe además ve los costos y puede validarla o rechazarla.
+ */
 class JornadaDetalleViewModel(
-    private val usuarioId: Long,
+    private val perfil: Perfil,
     private val jornadaId: Long,
     private val jornadaRepository: JornadaRepository
 ) : ViewModel() {
@@ -62,15 +66,14 @@ class JornadaDetalleViewModel(
         jornadaRepository.observarTraslados(jornadaId),
         ui
     ) { resumen, traslados, revision ->
-        val esJefe = resumen?.jefeId == usuarioId
-        val esTecnico = resumen?.jornada?.tecnicoId == usuarioId
+        val vista = resumen?.vista
         JornadaDetalleState(
             cargando = false,
             resumen = resumen,
             traslados = traslados,
-            noAutorizado = resumen != null && !esJefe && !esTecnico,
-            esJefe = esJefe,
-            puedeRevisar = esJefe && resumen?.jornada?.estado == EstadoJornada.CERRADA,
+            noAutorizado = vista != null && !perfil.puedeVer(vista),
+            veCostos = vista != null && perfil.veCostos(vista),
+            puedeRevisar = vista != null && perfil.puedeRevisar(vista),
             confirmandoValidar = revision.confirmandoValidar,
             rechazando = revision.rechazando,
             comentario = revision.comentario,
@@ -94,7 +97,7 @@ class JornadaDetalleViewModel(
     fun validar() {
         if (ui.value.procesando) return
         ui.update { it.copy(confirmandoValidar = false) }
-        enviar { jornadaRepository.validar(jornadaId, usuarioId) }
+        enviar { jornadaRepository.validar(jornadaId, perfil) }
     }
 
     fun rechazar() {
@@ -103,7 +106,7 @@ class JornadaDetalleViewModel(
         val validacion = Validators.longitudMinima(actual.comentario.trim(), "El comentario", MIN_COMENTARIO)
         ui.update { it.copy(comentarioError = validacion.mensajeError) }
         if (!validacion.esValido) return
-        enviar { jornadaRepository.rechazar(jornadaId, usuarioId, actual.comentario) }
+        enviar { jornadaRepository.rechazar(jornadaId, perfil, actual.comentario) }
     }
 
     private fun enviar(accion: suspend () -> Result<Unit>) {
