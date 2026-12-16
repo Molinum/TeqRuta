@@ -135,6 +135,13 @@ class ApiTest(unittest.TestCase):
         r = self.cliente.put("/api/perfil", json=cambio, headers=self.sesion)
         self.assertEqual(r.get_json()["email"], "diego@teqmed.cl")
 
+    def test_las_listas_desplegables_vienen_de_la_api(self):
+        opciones = self.cliente.get("/api/catalogos", headers=self.sesion).get_json()["opciones"]
+        combustibles = [o["codigo"] for o in opciones if o["grupo"] == "COMBUSTIBLE"]
+        self.assertEqual(combustibles, ["BENCINA_93", "BENCINA_95", "BENCINA_97", "DIESEL"])
+        self.assertEqual({o["grupo"] for o in opciones},
+                         {"ROL", "TIPO_DESTINO", "TIPO_VEHICULO", "COMBUSTIBLE", "MOTIVO_DESVIO"})
+
     def test_un_vehiculo_no_puede_estar_en_dos_jornadas_abiertas(self):
         self.assertEqual(self.subir(self.jornada()).status_code, 200)
         catalogo = self.cliente.get("/api/catalogos", headers=self.sesion).get_json()

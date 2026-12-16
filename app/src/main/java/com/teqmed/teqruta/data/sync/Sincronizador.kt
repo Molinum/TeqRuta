@@ -39,7 +39,8 @@ sealed interface EstadoConexion {
 
 /**
  * Mantiene Room al día con la API. Cada sincronización:
- *  1. baja el catálogo (usuarios, vehículos, destinos, tramos y tarifas: el servidor manda),
+ *  1. baja el catálogo (usuarios, vehículos, destinos, tramos, tarifas y las opciones de las
+ *     listas desplegables: el servidor manda),
  *  2. sube las jornadas con cambios pendientes, primero sus fotos,
  *  3. baja las jornadas que el usuario puede ver y que cambiaron desde la última vez.
  *
@@ -140,6 +141,7 @@ class Sincronizador(
         db.destinoDao().upsertTodos(c.destinos)
         db.tramoDao().upsertTodos(c.tramos)
         db.tarifaDao().upsertTodos(c.tarifas)
+        db.opcionDao().upsertTodas(c.opciones)
     }
 
     /**

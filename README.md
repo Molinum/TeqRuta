@@ -21,7 +21,7 @@ Para retomar el proyecto (objetivo actual, decisiones y próximos pasos) ver [`d
 - Inicio de sesión validado por el servidor, con cuatro perfiles (técnico, jefe de servicio, gerencia y administrador) y navegación según el rol. La sesión queda guardada: la app abre directo aunque no haya conexión.
 - Cuenta: crear cuenta (queda pendiente hasta que el administrador la aprueba), recuperar la contraseña con un código de 6 dígitos y modificar el perfil (nombre, correo y contraseña).
 - Trabajo sin conexión: todo se guarda primero en el teléfono y se envía al servidor al volver la red. La barra superior muestra cuántas jornadas faltan por enviar.
-- Formularios con validación por campo, ícono y mensaje de error.
+- Formularios con validación por campo, ícono y mensaje de error. Todas las listas desplegables vienen de la API: los registros (vehículos, destinos, jefes) y también las opciones fijas (roles, tipos, combustibles y motivos de desvío, tabla `opciones` del servidor).
 - Técnico:
   - Iniciar jornada con vehículo, km inicial, foto del odómetro y ubicación GPS.
   - Registrar la salida hacia una clínica, con aviso si el trayecto no tiene tramo oficial.
@@ -180,7 +180,10 @@ Si Windows pregunta por el firewall al iniciar el servidor, permitir el acceso e
 
 ## Pruebas
 
-Las 5 pruebas clave, qué protege cada una y cómo explicarlas: [`docs/PRUEBAS_CLAVE.md`](docs/PRUEBAS_CLAVE.md).
+Las 5 pruebas clave, qué protege cada una y cómo explicarlas: [`docs/PRUEBAS_CLAVE.md`](docs/PRUEBAS_CLAVE.md). Para correr solo esas cinco:
+```
+./gradlew testDebugUnitTest --tests "*PruebasClave"
+```
 
 - App (pruebas unitarias de las reglas de negocio: cálculo de costo, desviación, validación automática, sincronización, perfiles por rol, reportes y validaciones de formularios):
   ```

@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.teqmed.teqruta.domain.model.TipoDestino
 import com.teqmed.teqruta.ui.components.ConfirmDialog
 import com.teqmed.teqruta.ui.components.DropdownField
+import com.teqmed.teqruta.ui.components.LocalOpciones
 import com.teqmed.teqruta.ui.components.FormDialog
 import com.teqmed.teqruta.ui.components.ValidatedTextField
 
@@ -55,8 +56,8 @@ fun DestinosScreen(viewModel: DestinosViewModel, onVolver: () -> Unit) {
             ValidatedTextField(f.nombre, viewModel::onNombreChange, "Nombre", Icons.Outlined.Apartment,
                 error = f.errores[CampoDestino.NOMBRE], enabled = !f.guardando)
             DropdownField(
-                label = "Tipo", options = TipoDestino.entries, selected = f.tipo,
-                onSelected = viewModel::onTipoChange, optionLabel = { it.etiqueta },
+                label = "Tipo", options = LocalOpciones.current.de<TipoDestino>(), selected = f.tipo,
+                onSelected = viewModel::onTipoChange, optionLabel = LocalOpciones.current::etiqueta,
                 leadingIcon = Icons.Outlined.Home, error = f.errores[CampoDestino.TIPO], enabled = !f.guardando
             )
             ValidatedTextField(f.direccion, viewModel::onDireccionChange, "Dirección", Icons.Outlined.Place,

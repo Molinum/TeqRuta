@@ -92,7 +92,7 @@ además exigen `Authorization: Bearer <token>` y qué roles pueden usarlos.
 | `POST /recuperar` | — | Generar y "enviar" el código de recuperación |
 | `POST /recuperar/confirmar` | — | Cambiar la contraseña con el código; cierra las sesiones abiertas |
 | `PUT /perfil` | cualquiera | Cambiar nombre, correo o contraseña (exige la contraseña actual) |
-| `GET /catalogos` | cualquiera | Usuarios, vehículos, destinos, tramos y tarifas |
+| `GET /catalogos` | cualquiera | Usuarios, vehículos, destinos, tramos, tarifas y las opciones de las listas desplegables (roles, tipos, combustibles y motivos) |
 | `POST /destinos`, `/vehiculos`, `/usuarios` | ADMIN | Crear (sin `id`) o editar (con `id`) |
 | `POST /tramos` | ADMIN | Crear un tramo o una nueva versión (cierra la anterior) |
 | `POST /tarifas` | ADMIN | Registrar una nueva tarifa de un combustible (`BENCINA_93`, `BENCINA_95`, `BENCINA_97` o `DIESEL`) |
@@ -111,7 +111,7 @@ Los nombres de tablas, columnas y campos JSON coinciden con las clases de
 .venv/bin/python -m unittest -v test_app
 ```
 
-13 pruebas de la API sobre una base temporal: login y token, clave de API y sesión obligatorias,
+14 pruebas de la API sobre una base temporal: login y token, listas desplegables desde la API, clave de API y sesión obligatorias,
 permisos por rol, el jefe no puede cambiar lo registrado por el técnico, contraseñas con sal,
 registro y aprobación, recuperación con código, perfil, un vehículo en una sola jornada abierta,
 cálculo de costo con motivo obligatorio y tarifa por combustible, y subida y descarga de fotos.

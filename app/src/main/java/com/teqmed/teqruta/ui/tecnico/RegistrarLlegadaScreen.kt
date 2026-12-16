@@ -47,6 +47,7 @@ import com.teqmed.teqruta.data.local.entity.Traslado
 import com.teqmed.teqruta.domain.model.EstadoJornada
 import com.teqmed.teqruta.domain.model.MotivoDesvio
 import com.teqmed.teqruta.ui.components.DropdownField
+import com.teqmed.teqruta.ui.components.LocalOpciones
 import com.teqmed.teqruta.ui.components.ErrorCard
 import com.teqmed.teqruta.ui.components.EstadoChip
 import com.teqmed.teqruta.ui.components.FotoOdometroField
@@ -222,10 +223,10 @@ private fun MotivoDesvioSeccion(estado: RegistrarLlegadaState, viewModel: Regist
                 )
                 DropdownField(
                     label = "Motivo",
-                    options = MotivoDesvio.entries,
+                    options = LocalOpciones.current.de<MotivoDesvio>(),
                     selected = estado.motivoTipo,
                     onSelected = viewModel::onMotivoChange,
-                    optionLabel = { it.etiqueta },
+                    optionLabel = LocalOpciones.current::etiqueta,
                     leadingIcon = Icons.Outlined.QuestionAnswer,
                     error = estado.motivoError,
                     enabled = !estado.guardando

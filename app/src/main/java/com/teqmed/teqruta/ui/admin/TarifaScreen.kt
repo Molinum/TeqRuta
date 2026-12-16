@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.teqmed.teqruta.domain.combustible.PrecioOficial
 import com.teqmed.teqruta.domain.combustible.TipoCombustible
 import com.teqmed.teqruta.ui.components.DropdownField
+import com.teqmed.teqruta.ui.components.LocalOpciones
 import com.teqmed.teqruta.ui.components.FormDialog
 import com.teqmed.teqruta.ui.components.ValidatedTextField
 import com.teqmed.teqruta.ui.util.formatearFecha
@@ -78,8 +79,8 @@ fun TarifaScreen(viewModel: TarifaViewModel, onVolver: () -> Unit) {
             errorGeneral = f.errorGeneral
         ) {
             DropdownField(
-                label = "Combustible", options = TipoCombustible.entries, selected = f.combustible,
-                onSelected = viewModel::onCombustibleChange, optionLabel = { it.etiqueta },
+                label = "Combustible", options = LocalOpciones.current.de<TipoCombustible>(), selected = f.combustible,
+                onSelected = viewModel::onCombustibleChange, optionLabel = LocalOpciones.current::etiqueta,
                 leadingIcon = Icons.Outlined.LocalGasStation, error = f.errores[CampoTarifa.COMBUSTIBLE],
                 enabled = !f.guardando
             )

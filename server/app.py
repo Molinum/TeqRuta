@@ -35,7 +35,6 @@ API_KEY = os.environ.get("TEQRUTA_API_KEY", "teqruta-dev-key")
 REGEX_CORREO = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 REGEX_PATENTE = re.compile(r"^([A-Z]{2}\d{4}|[A-Z]{4}\d{2})$")
 REGEX_FOTO = re.compile(r"^[0-9a-f]{32}\.jpg$")
-ROLES = ("TECNICO", "JEFE", "GERENCIA", "ADMIN")
 COMBUSTIBLES = ("BENCINA_93", "BENCINA_95", "BENCINA_97", "DIESEL")
 ESTADOS_FINALES = ("VALIDADA", "RECHAZADA")
 # Largo para que un técnico pueda trabajar varios días sin conexión y aún enviar lo pendiente
@@ -78,6 +77,7 @@ def migrar(ruta):
 
     - Combustible: los vehículos quedan con diésel y la tarifa que había se copia a cada
       combustible, así los costos ya calculados no cambian; el administrador ajusta cada una.
+    - Opciones de las listas desplegables: se crea la tabla y se cargan las que falten.
     - Sesiones: se crea la tabla. Las contraseñas antiguas (SHA-256 sin sal) se convierten al
       formato nuevo la próxima vez que su usuario inicia sesión.
     """
@@ -85,6 +85,9 @@ def migrar(ruta):
     try:
         conn.execute("CREATE TABLE IF NOT EXISTS sesiones (token TEXT PRIMARY KEY, "
                      "usuarioId INTEGER NOT NULL REFERENCES usuarios(id), expira INTEGER NOT NULL)")
+        conn.execute("CREATE TABLE IF NOT EXISTS opciones (grupo TEXT NOT NULL, codigo TEXT NOT NULL, "
+                     "etiqueta TEXT NOT NULL, orden INTEGER NOT NULL, PRIMARY KEY (grupo, codigo))")
+        seed.opciones(conn)
         conn.execute("CREATE TABLE IF NOT EXISTS codigos_recuperacion (usuarioId INTEGER PRIMARY KEY "
                      "REFERENCES usuarios(id), codigoHash TEXT NOT NULL, expira INTEGER NOT NULL, "
                      "intentos INTEGER NOT NULL DEFAULT 0)")
@@ -225,6 +228,12 @@ def entero(d, campo, etiqueta, minimo=None):
     if int(valor) != valor:
         raise ApiError(f"{etiqueta} debe ser un número entero")
     return int(valor)
+
+
+def codigos(grupo):
+    """Códigos válidos de un grupo de la tabla opciones (los mismos que ve la app en sus listas)."""
+    return tuple(r["codigo"] for r in db().execute("SELECT codigo FROM opciones WHERE grupo = ? ORDER BY orden",
+                                                   (grupo,)))
 
 
 def opcion(d, campo, etiqueta, validos):
@@ -425,6 +434,7 @@ def catalogos():
         destinos=[a_dict(r, ("activo",)) for r in conexion.execute("SELECT * FROM destinos ORDER BY id")],
         tramos=[a_dict(r) for r in conexion.execute("SELECT * FROM tramos ORDER BY id")],
         tarifas=[a_dict(r) for r in conexion.execute("SELECT * FROM tarifas_combustible ORDER BY id")],
+        opciones=[a_dict(r) for r in conexion.execute("SELECT * FROM opciones ORDER BY orden")],
     )
 
 
@@ -440,7 +450,7 @@ def guardar_destino():
     ciudad = texto(d, "ciudad", "La ciudad")
     lat = numero(d, "lat", "La latitud", -90, 90)
     lon = numero(d, "lon", "La longitud", -180, 180)
-    tipo = opcion(d, "tipo", "El tipo", ("SEDE", "CLINICA"))
+    tipo = opcion(d, "tipo", "El tipo", codigos("TIPO_DESTINO"))
     activo = 1 if d.get("activo", True) else 0
     actual = fila("SELECT * FROM destinos WHERE id = ?", id_) if id_ else None
     if id_ and not actual:
@@ -468,9 +478,9 @@ def guardar_vehiculo():
     if not REGEX_PATENTE.match(patente):
         raise ApiError("Patente inválida (ej. AB1234 o ABCD12)")
     descripcion = texto(d, "descripcion", "La descripción")
-    tipo = opcion(d, "tipo", "El tipo", ("EMPRESA", "PARTICULAR"))
+    tipo = opcion(d, "tipo", "El tipo", codigos("TIPO_VEHICULO"))
     rendimiento = numero(d, "rendimientoKmL", "El rendimiento", 0, estricto=True)
-    combustible = opcion(d, "combustible", "El combustible", COMBUSTIBLES)
+    combustible = opcion(d, "combustible", "El combustible", codigos("COMBUSTIBLE"))
     activo = 1 if d.get("activo", True) else 0
     if id_ and not fila("SELECT 1 FROM vehiculos WHERE id = ?", id_):
         raise ApiError("Vehículo no encontrado", 404)
@@ -491,7 +501,7 @@ def guardar_usuario():
     email = texto(d, "email", "El correo").lower()
     if not REGEX_CORREO.match(email):
         raise ApiError("Correo inválido")
-    rol = opcion(d, "rol", "El rol", ROLES)
+    rol = opcion(d, "rol", "El rol", codigos("ROL"))
     jefe_id = d.get("jefeId") if rol == "TECNICO" else None
     if rol == "TECNICO" and not fila("SELECT 1 FROM usuarios WHERE id = ? AND rol = 'JEFE' AND activo = 1", jefe_id):
         raise ApiError("El técnico necesita un jefe activo a cargo")
@@ -549,7 +559,7 @@ def registrar_tarifa():
     d = cuerpo()
     precio = numero(d, "precioLitro", "El precio", 0, estricto=True)
     desde = entero(d, "vigenteDesde", "La vigencia")
-    combustible = opcion(d, "combustible", "El combustible", COMBUSTIBLES)
+    combustible = opcion(d, "combustible", "El combustible", codigos("COMBUSTIBLE"))
     ultima = fila("SELECT MAX(vigenteDesde) AS m FROM tarifas_combustible WHERE combustible = ?", combustible)["m"]
     if ultima is not None and desde < ultima:
         raise ApiError("La vigencia no puede ser anterior a la de la tarifa anterior de ese combustible")

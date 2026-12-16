@@ -15,6 +15,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import com.teqmed.teqruta.data.local.Opciones
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +31,9 @@ import com.teqmed.teqruta.ui.theme.TeqRutaTheme
  * Selector desplegable con el mismo estilo de error que [ValidatedTextField].
  * [optionDetail] agrega una segunda línea opcional a cada opción (ej. patente o ciudad).
  */
+/** Opciones de las listas desplegables que vienen de la API; las entrega MainActivity. */
+val LocalOpciones = staticCompositionLocalOf { Opciones(emptyList()) }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> DropdownField(
