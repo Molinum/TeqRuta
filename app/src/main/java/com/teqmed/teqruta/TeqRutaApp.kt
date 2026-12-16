@@ -11,6 +11,7 @@ import com.teqmed.teqruta.data.remote.cne.CneClient
 import com.teqmed.teqruta.data.repository.AdminRepository
 import com.teqmed.teqruta.data.repository.AuthRepository
 import com.teqmed.teqruta.data.repository.CatalogoRepository
+import com.teqmed.teqruta.data.repository.CuentaRepository
 import com.teqmed.teqruta.data.repository.FotoRepository
 import com.teqmed.teqruta.data.repository.JornadaRepository
 import com.teqmed.teqruta.data.repository.PrecioOficialRepository
@@ -39,6 +40,8 @@ class TeqRutaApp : Application() {
     val datos by lazy { DatosLocales(db) { sincronizador.solicitar() } }
 
     val authRepository by lazy { AuthRepository({ ApiClient.api }, db.usuarioDao(), sincronizador, prefs) }
+
+    val cuentaRepository by lazy { CuentaRepository({ ApiClient.api }, db.usuarioDao()) }
 
     val catalogoRepository by lazy { CatalogoRepository(datos) }
 

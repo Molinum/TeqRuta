@@ -40,6 +40,8 @@ COMBUSTIBLES = ("BENCINA_93", "BENCINA_95", "BENCINA_97", "DIESEL")
 ESTADOS_FINALES = ("VALIDADA", "RECHAZADA")
 # Largo para que un técnico pueda trabajar varios días sin conexión y aún enviar lo pendiente
 DURACION_SESION_MS = 30 * 24 * 60 * 60 * 1000
+DURACION_CODIGO_MS = 15 * 60 * 1000
+MAX_INTENTOS_CODIGO = 5
 
 app = Flask(__name__)
 # La app reduce las fotos a ~200 KB antes de subirlas; esto solo frena envíos abusivos
@@ -83,6 +85,9 @@ def migrar(ruta):
     try:
         conn.execute("CREATE TABLE IF NOT EXISTS sesiones (token TEXT PRIMARY KEY, "
                      "usuarioId INTEGER NOT NULL REFERENCES usuarios(id), expira INTEGER NOT NULL)")
+        conn.execute("CREATE TABLE IF NOT EXISTS codigos_recuperacion (usuarioId INTEGER PRIMARY KEY "
+                     "REFERENCES usuarios(id), codigoHash TEXT NOT NULL, expira INTEGER NOT NULL, "
+                     "intentos INTEGER NOT NULL DEFAULT 0)")
         columnas = {r[1] for r in conn.execute("PRAGMA table_info(vehiculos)")}
         if "combustible" not in columnas:
             conn.execute("ALTER TABLE vehiculos ADD COLUMN combustible TEXT NOT NULL DEFAULT 'DIESEL'")
@@ -269,7 +274,7 @@ def id_de(d):
     return valor
 
 
-# ---------------------------------------------------------------- salud y catálogo
+# ---------------------------------------------------------------- salud y sesión
 
 @app.get("/api/health")
 def health():
@@ -286,6 +291,8 @@ def login():
     if not usuario or not password_correcta(password, usuario["passwordHash"]):
         raise ApiError("Correo o contraseña incorrectos", 401)
     if not usuario["activo"]:
+        if usuario["rol"] == "TECNICO" and usuario["jefeId"] is None:
+            raise ApiError("Tu cuenta está pendiente de aprobación del administrador.", 403)
         raise ApiError("Tu usuario está desactivado. Contacta al administrador.", 403)
     conexion = db()
     if ":" not in usuario["passwordHash"]:
@@ -305,6 +312,108 @@ def logout():
     db().commit()
     return jsonify(ok=True)
 
+
+# ---------------------------------------------------------------- cuenta propia
+
+def password_nueva(d, campo="password"):
+    password = d.get(campo)
+    if not isinstance(password, str) or len(password) < 6:
+        raise ApiError("La contraseña debe tener al menos 6 caracteres")
+    return password
+
+
+def correo(d):
+    email = texto(d, "email", "El correo").lower()
+    if not REGEX_CORREO.match(email):
+        raise ApiError("Correo inválido")
+    return email
+
+
+@app.post("/api/registro")
+def registro():
+    """Crea una cuenta de técnico pendiente de aprobación.
+
+    Queda desactivada hasta que el administrador le asigne su jefe y la active: así nadie de
+    fuera de la empresa puede registrarse y empezar a cargar traslados.
+    """
+    d = cuerpo()
+    nombre = texto(d, "nombre", "El nombre")
+    email = correo(d)
+    password = password_nueva(d)
+    if fila("SELECT 1 FROM usuarios WHERE email = ?", email):
+        raise ApiError("Ya existe una cuenta con ese correo", 409)
+    db().execute("INSERT INTO usuarios (nombre, email, passwordHash, rol, jefeId, activo) "
+                 "VALUES (?, ?, ?, 'TECNICO', NULL, 0)", (nombre, email, hash_password(password)))
+    db().commit()
+    return jsonify(mensaje="Cuenta creada. El administrador debe aprobarla antes de que puedas ingresar."), 201
+
+
+@app.post("/api/recuperar")
+def pedir_codigo():
+    """Genera un código de 6 dígitos para cambiar la contraseña y lo envía por correo.
+
+    Responde lo mismo exista o no el correo, para no revelar quién tiene cuenta. No hay servidor
+    de correo configurado: el envío se simula escribiendo el código en la consola del servidor.
+    """
+    email = correo(cuerpo())
+    usuario = fila("SELECT * FROM usuarios WHERE email = ? AND activo = 1", email)
+    if usuario:
+        codigo = f"{secrets.randbelow(1_000_000):06d}"
+        db().execute("INSERT OR REPLACE INTO codigos_recuperacion (usuarioId, codigoHash, expira, intentos) "
+                     "VALUES (?, ?, ?, 0)", (usuario["id"], hash_password(codigo), ahora_ms() + DURACION_CODIGO_MS))
+        db().commit()
+        print(f"[correo simulado] Para: {email} · Tu código para recuperar la contraseña de TeqRuta es {codigo} "
+              f"(vence en 15 minutos)", flush=True)
+    return jsonify(mensaje="Si el correo está registrado, te enviamos un código.")
+
+
+@app.post("/api/recuperar/confirmar")
+def cambiar_con_codigo():
+    """Cambia la contraseña con el código recibido y cierra todas las sesiones abiertas de la cuenta."""
+    d = cuerpo()
+    email = correo(d)
+    codigo = texto(d, "codigo", "El código")
+    password = password_nueva(d)
+    registro_codigo = fila("SELECT c.* FROM codigos_recuperacion c JOIN usuarios u ON u.id = c.usuarioId "
+                           "WHERE u.email = ?", email)
+    invalido = ApiError("El código es incorrecto o ya venció. Pide uno nuevo.")
+    if not registro_codigo or registro_codigo["expira"] <= ahora_ms() \
+            or registro_codigo["intentos"] >= MAX_INTENTOS_CODIGO:
+        raise invalido
+    conexion = db()
+    usuario_id = registro_codigo["usuarioId"]
+    if not check_password_hash(registro_codigo["codigoHash"], codigo):
+        # Con intentos limitados no se puede probar el millón de códigos posibles
+        conexion.execute("UPDATE codigos_recuperacion SET intentos = intentos + 1 WHERE usuarioId = ?", (usuario_id,))
+        conexion.commit()
+        raise invalido
+    conexion.execute("UPDATE usuarios SET passwordHash = ? WHERE id = ?", (hash_password(password), usuario_id))
+    conexion.execute("DELETE FROM codigos_recuperacion WHERE usuarioId = ?", (usuario_id,))
+    conexion.execute("DELETE FROM sesiones WHERE usuarioId = ?", (usuario_id,))
+    conexion.commit()
+    return jsonify(mensaje="Contraseña actualizada. Ya puedes iniciar sesión.")
+
+
+@app.put("/api/perfil")
+@requiere()
+def modificar_perfil():
+    """El usuario cambia su nombre, correo o contraseña. Pide la contraseña actual para confirmar."""
+    d = cuerpo()
+    usuario = g.usuario
+    if not password_correcta(d.get("passwordActual") or "", usuario["passwordHash"]):
+        raise ApiError("La contraseña actual no es correcta", 403)
+    nombre = texto(d, "nombre", "El nombre")
+    email = correo(d)
+    if fila("SELECT 1 FROM usuarios WHERE email = ? AND id != ?", email, usuario["id"]):
+        raise ApiError("Ya existe una cuenta con ese correo", 409)
+    nuevo_hash = hash_password(password_nueva(d, "passwordNueva")) if d.get("passwordNueva") else usuario["passwordHash"]
+    db().execute("UPDATE usuarios SET nombre = ?, email = ?, passwordHash = ? WHERE id = ?",
+                 (nombre, email, nuevo_hash, usuario["id"]))
+    db().commit()
+    return jsonify(usuario_dict(fila("SELECT * FROM usuarios WHERE id = ?", usuario["id"])))
+
+
+# ---------------------------------------------------------------- catálogo
 
 @app.get("/api/catalogos")
 @requiere()

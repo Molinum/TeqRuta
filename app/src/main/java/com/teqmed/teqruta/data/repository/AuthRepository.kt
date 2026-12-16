@@ -14,7 +14,8 @@ import kotlin.coroutines.cancellation.CancellationException
 sealed interface ResultadoLogin {
     data class Exito(val usuario: Usuario) : ResultadoLogin
     data object CredencialesInvalidas : ResultadoLogin
-    data object UsuarioInactivo : ResultadoLogin
+    /** Cuenta desactivada o pendiente de aprobación; el mensaje lo da el servidor. */
+    data class UsuarioInactivo(val mensaje: String) : ResultadoLogin
     data class SinConexion(val mensaje: String) : ResultadoLogin
 }
 
@@ -48,7 +49,7 @@ class AuthRepository(
         when (e.code()) {
             // Mismo mensaje si el correo no existe o la contraseña no coincide (RF-AUT-01)
             401 -> ResultadoLogin.CredencialesInvalidas
-            403 -> ResultadoLogin.UsuarioInactivo
+            403 -> ResultadoLogin.UsuarioInactivo(mensajeDeError(e))
             else -> ResultadoLogin.SinConexion(mensajeDeError(e))
         }
     } catch (e: Exception) {

@@ -28,6 +28,21 @@ interface TeqRutaApi {
     @POST("login")
     suspend fun login(@Body credenciales: CredencialesDto): SesionDto
 
+    /** Crea una cuenta de técnico que queda pendiente de aprobación del administrador. */
+    @POST("registro")
+    suspend fun registrar(@Body registro: RegistroDto): MensajeDto
+
+    /** Pide un código para cambiar la contraseña; el servidor lo envía al correo. */
+    @POST("recuperar")
+    suspend fun pedirCodigo(@Body correo: CorreoDto): MensajeDto
+
+    @POST("recuperar/confirmar")
+    suspend fun cambiarConCodigo(@Body cambio: CambioConCodigoDto): MensajeDto
+
+    /** Cambia el nombre, el correo o la contraseña del usuario de la sesión. */
+    @PUT("perfil")
+    suspend fun modificarPerfil(@Body perfil: PerfilDto): Usuario
+
     /** Cierra la sesión en el servidor: el token deja de servir. */
     @POST("logout")
     suspend fun logout()
@@ -73,6 +88,17 @@ interface TeqRutaApi {
 data class CredencialesDto(val email: String, val password: String)
 
 data class SesionDto(val usuario: Usuario, val token: String)
+
+data class MensajeDto(val mensaje: String)
+
+data class RegistroDto(val nombre: String, val email: String, val password: String)
+
+data class CorreoDto(val email: String)
+
+data class CambioConCodigoDto(val email: String, val codigo: String, val password: String)
+
+/** [passwordNueva] null conserva la contraseña actual. */
+data class PerfilDto(val nombre: String, val email: String, val passwordActual: String, val passwordNueva: String?)
 
 /** Usuario que envía el administrador: lleva la contraseña y el servidor genera su hash. */
 data class UsuarioEnvioDto(

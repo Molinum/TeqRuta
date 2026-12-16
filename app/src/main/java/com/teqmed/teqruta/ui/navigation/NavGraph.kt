@@ -5,6 +5,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import com.teqmed.teqruta.ui.components.LocalAbrirPerfil
+import com.teqmed.teqruta.ui.cuenta.PerfilScreen
+import com.teqmed.teqruta.ui.cuenta.RecuperarScreen
+import com.teqmed.teqruta.ui.cuenta.RegistroScreen
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -68,168 +73,193 @@ fun TeqRutaNavGraph(
         }
     }
 
-    NavHost(
-        navController = navController,
-        startDestination = inicio,
-        enterTransition = {
-            slideIntoContainer(SlideDirection.Start, tween(DURACION_TRANSICION)) + fadeIn(tween(DURACION_TRANSICION))
-        },
-        exitTransition = {
-            slideOutOfContainer(SlideDirection.Start, tween(DURACION_TRANSICION)) + fadeOut(tween(DURACION_TRANSICION))
-        },
-        popEnterTransition = {
-            slideIntoContainer(SlideDirection.End, tween(DURACION_TRANSICION)) + fadeIn(tween(DURACION_TRANSICION))
-        },
-        popExitTransition = {
-            slideOutOfContainer(SlideDirection.End, tween(DURACION_TRANSICION)) + fadeOut(tween(DURACION_TRANSICION))
-        }
-    ) {
-        composable(Routes.LOGIN) {
-            LoginScreen(
-                viewModel = viewModel(factory = factory),
-                onLoginExitoso = { usuarioLogueado ->
-                    sesion.iniciarSesion(usuarioLogueado)
-                    // Se quita el login del historial para que "atrás" no vuelva a él
-                    navController.navigate(Routes.inicioDe(usuarioLogueado.rol)) {
-                        popUpTo(Routes.LOGIN) { inclusive = true }
-                    }
-                }
-            )
-        }
-
-        composable(Routes.TECNICO_INICIO) {
-            RequiereRol(usuario, Rol.TECNICO, onNoAutorizado = cerrarSesion) { actual ->
-                TecnicoHomeScreen(
-                    viewModel = viewModel(factory = factory.conUsuario(actual.id)),
-                    subtitulo = subtituloDe(actual),
-                    onIniciarJornada = { navController.navigate(Routes.TECNICO_INICIAR_JORNADA) },
-                    onSalir = { navController.navigate(Routes.TECNICO_SALIDA) },
-                    onRegistrarLlegada = { navController.navigate(Routes.TECNICO_LLEGADA) },
-                    onHistorial = { navController.navigate(Routes.TECNICO_HISTORIAL) },
-                    onCerrarSesion = cerrarSesion
-                )
+    CompositionLocalProvider(LocalAbrirPerfil provides { navController.navigate(Routes.PERFIL) }) {
+        NavHost(
+            navController = navController,
+            startDestination = inicio,
+            enterTransition = {
+                slideIntoContainer(SlideDirection.Start, tween(DURACION_TRANSICION)) + fadeIn(tween(DURACION_TRANSICION))
+            },
+            exitTransition = {
+                slideOutOfContainer(SlideDirection.Start, tween(DURACION_TRANSICION)) + fadeOut(tween(DURACION_TRANSICION))
+            },
+            popEnterTransition = {
+                slideIntoContainer(SlideDirection.End, tween(DURACION_TRANSICION)) + fadeIn(tween(DURACION_TRANSICION))
+            },
+            popExitTransition = {
+                slideOutOfContainer(SlideDirection.End, tween(DURACION_TRANSICION)) + fadeOut(tween(DURACION_TRANSICION))
             }
-        }
-
-        composable(Routes.TECNICO_INICIAR_JORNADA) {
-            RequiereRol(usuario, Rol.TECNICO, onNoAutorizado = cerrarSesion) { actual ->
-                IniciarJornadaScreen(
-                    viewModel = viewModel(factory = factory.conUsuario(actual.id)),
-                    onVolver = { navController.popBackStack() },
-                    onJornadaIniciada = { navController.popBackStack() }
-                )
-            }
-        }
-
-        composable(Routes.TECNICO_SALIDA) {
-            RequiereRol(usuario, Rol.TECNICO, onNoAutorizado = cerrarSesion) { actual ->
-                RegistrarSalidaScreen(
-                    viewModel = viewModel(factory = factory.conUsuario(actual.id)),
-                    onVolver = { navController.popBackStack() },
-                    onSalidaRegistrada = { navController.popBackStack() }
-                )
-            }
-        }
-
-        composable(Routes.TECNICO_LLEGADA) {
-            RequiereRol(usuario, Rol.TECNICO, onNoAutorizado = cerrarSesion) { actual ->
-                RegistrarLlegadaScreen(
-                    viewModel = viewModel(factory = factory.conUsuario(actual.id)),
-                    onVolver = { navController.popBackStack() }
-                )
-            }
-        }
-
-        composable(Routes.TECNICO_HISTORIAL) {
-            RequiereRol(usuario, Rol.TECNICO, onNoAutorizado = cerrarSesion) { actual ->
-                HistorialScreen(
-                    viewModel = viewModel(factory = factory.conUsuario(actual.id)),
-                    onVolver = { navController.popBackStack() },
-                    onAbrirJornada = { navController.navigate(Routes.tecnicoJornada(it)) }
-                )
-            }
-        }
-
-        composable(Routes.TECNICO_JORNADA, arguments = argumentoJornada) { entrada ->
-            RequiereRol(usuario, Rol.TECNICO, onNoAutorizado = cerrarSesion) { actual ->
-                JornadaDetalleScreen(
-                    viewModel = viewModel(factory = factory.conUsuario(actual.id).conJornada(entrada.jornadaId())),
-                    onVolver = { navController.popBackStack() }
-                )
-            }
-        }
-
-        composable(Routes.JEFE_INICIO) {
-            RequiereRol(usuario, Rol.JEFE, onNoAutorizado = cerrarSesion) { actual ->
-                JefeInicioScreen(
-                    viewModel = viewModel(factory = factory.conUsuario(actual.id)),
-                    subtitulo = subtituloDe(actual),
-                    onAbrirJornada = { navController.navigate(Routes.jefeJornada(it)) },
-                    onCerrarSesion = cerrarSesion
-                )
-            }
-        }
-
-        composable(Routes.JEFE_JORNADA, arguments = argumentoJornada) { entrada ->
-            RequiereRol(usuario, Rol.JEFE, onNoAutorizado = cerrarSesion) { actual ->
-                JornadaDetalleScreen(
-                    viewModel = viewModel(factory = factory.conUsuario(actual.id).conJornada(entrada.jornadaId())),
-                    onVolver = { navController.popBackStack() }
-                )
-            }
-        }
-
-        composable(Routes.GERENCIA_INICIO) {
-            RequiereRol(usuario, Rol.GERENCIA, onNoAutorizado = cerrarSesion) { actual ->
-                GerenciaScreen(
+        ) {
+            composable(Routes.LOGIN) {
+                LoginScreen(
                     viewModel = viewModel(factory = factory),
-                    subtitulo = subtituloDe(actual),
-                    onCerrarSesion = cerrarSesion
+                    onLoginExitoso = { usuarioLogueado ->
+                        sesion.iniciarSesion(usuarioLogueado)
+                        // Se quita el login del historial para que "atrás" no vuelva a él
+                        navController.navigate(Routes.inicioDe(usuarioLogueado.rol)) {
+                            popUpTo(Routes.LOGIN) { inclusive = true }
+                        }
+                    },
+                    onCrearCuenta = { navController.navigate(Routes.REGISTRO) },
+                    onRecuperar = { navController.navigate(Routes.RECUPERAR) }
                 )
             }
-        }
 
-        composable(Routes.ADMIN_INICIO) {
-            RequiereRol(usuario, Rol.ADMIN, onNoAutorizado = cerrarSesion) { actual ->
-                AdminInicioScreen(
-                    subtitulo = subtituloDe(actual),
-                    onDestinos = { navController.navigate(Routes.ADMIN_DESTINOS) },
-                    onVehiculos = { navController.navigate(Routes.ADMIN_VEHICULOS) },
-                    onTramos = { navController.navigate(Routes.ADMIN_TRAMOS) },
-                    onTarifa = { navController.navigate(Routes.ADMIN_TARIFA) },
-                    onUsuarios = { navController.navigate(Routes.ADMIN_USUARIOS) },
-                    onCerrarSesion = cerrarSesion
-                )
+            composable(Routes.REGISTRO) {
+                RegistroScreen(viewModel(factory = factory)) { navController.popBackStack() }
             }
-        }
 
-        composable(Routes.ADMIN_DESTINOS) {
-            RequiereRol(usuario, Rol.ADMIN, onNoAutorizado = cerrarSesion) { actual ->
-                DestinosScreen(viewModel(factory = factory.conUsuario(actual.id))) { navController.popBackStack() }
+            composable(Routes.RECUPERAR) {
+                RecuperarScreen(viewModel(factory = factory)) { navController.popBackStack() }
             }
-        }
 
-        composable(Routes.ADMIN_VEHICULOS) {
-            RequiereRol(usuario, Rol.ADMIN, onNoAutorizado = cerrarSesion) { actual ->
-                VehiculosScreen(viewModel(factory = factory.conUsuario(actual.id))) { navController.popBackStack() }
+            composable(Routes.PERFIL) {
+                val actual = usuario
+                if (actual == null) {
+                    LaunchedEffect(Unit) { cerrarSesion() }
+                } else {
+                    PerfilScreen(
+                        viewModel = viewModel(factory = factory.perfil(actual, sesion::actualizarUsuario)),
+                        rol = actual.rol.etiqueta,
+                        onVolver = { navController.popBackStack() }
+                    )
+                }
             }
-        }
 
-        composable(Routes.ADMIN_TRAMOS) {
-            RequiereRol(usuario, Rol.ADMIN, onNoAutorizado = cerrarSesion) { actual ->
-                TramosScreen(viewModel(factory = factory.conUsuario(actual.id))) { navController.popBackStack() }
+            composable(Routes.TECNICO_INICIO) {
+                RequiereRol(usuario, Rol.TECNICO, onNoAutorizado = cerrarSesion) { actual ->
+                    TecnicoHomeScreen(
+                        viewModel = viewModel(factory = factory.conUsuario(actual.id)),
+                        subtitulo = subtituloDe(actual),
+                        onIniciarJornada = { navController.navigate(Routes.TECNICO_INICIAR_JORNADA) },
+                        onSalir = { navController.navigate(Routes.TECNICO_SALIDA) },
+                        onRegistrarLlegada = { navController.navigate(Routes.TECNICO_LLEGADA) },
+                        onHistorial = { navController.navigate(Routes.TECNICO_HISTORIAL) },
+                        onCerrarSesion = cerrarSesion
+                    )
+                }
             }
-        }
 
-        composable(Routes.ADMIN_TARIFA) {
-            RequiereRol(usuario, Rol.ADMIN, onNoAutorizado = cerrarSesion) { actual ->
-                TarifaScreen(viewModel(factory = factory.conUsuario(actual.id))) { navController.popBackStack() }
+            composable(Routes.TECNICO_INICIAR_JORNADA) {
+                RequiereRol(usuario, Rol.TECNICO, onNoAutorizado = cerrarSesion) { actual ->
+                    IniciarJornadaScreen(
+                        viewModel = viewModel(factory = factory.conUsuario(actual.id)),
+                        onVolver = { navController.popBackStack() },
+                        onJornadaIniciada = { navController.popBackStack() }
+                    )
+                }
             }
-        }
 
-        composable(Routes.ADMIN_USUARIOS) {
-            RequiereRol(usuario, Rol.ADMIN, onNoAutorizado = cerrarSesion) { actual ->
-                UsuariosScreen(viewModel(factory = factory.conUsuario(actual.id))) { navController.popBackStack() }
+            composable(Routes.TECNICO_SALIDA) {
+                RequiereRol(usuario, Rol.TECNICO, onNoAutorizado = cerrarSesion) { actual ->
+                    RegistrarSalidaScreen(
+                        viewModel = viewModel(factory = factory.conUsuario(actual.id)),
+                        onVolver = { navController.popBackStack() },
+                        onSalidaRegistrada = { navController.popBackStack() }
+                    )
+                }
+            }
+
+            composable(Routes.TECNICO_LLEGADA) {
+                RequiereRol(usuario, Rol.TECNICO, onNoAutorizado = cerrarSesion) { actual ->
+                    RegistrarLlegadaScreen(
+                        viewModel = viewModel(factory = factory.conUsuario(actual.id)),
+                        onVolver = { navController.popBackStack() }
+                    )
+                }
+            }
+
+            composable(Routes.TECNICO_HISTORIAL) {
+                RequiereRol(usuario, Rol.TECNICO, onNoAutorizado = cerrarSesion) { actual ->
+                    HistorialScreen(
+                        viewModel = viewModel(factory = factory.conUsuario(actual.id)),
+                        onVolver = { navController.popBackStack() },
+                        onAbrirJornada = { navController.navigate(Routes.tecnicoJornada(it)) }
+                    )
+                }
+            }
+
+            composable(Routes.TECNICO_JORNADA, arguments = argumentoJornada) { entrada ->
+                RequiereRol(usuario, Rol.TECNICO, onNoAutorizado = cerrarSesion) { actual ->
+                    JornadaDetalleScreen(
+                        viewModel = viewModel(factory = factory.conUsuario(actual.id).conJornada(entrada.jornadaId())),
+                        onVolver = { navController.popBackStack() }
+                    )
+                }
+            }
+
+            composable(Routes.JEFE_INICIO) {
+                RequiereRol(usuario, Rol.JEFE, onNoAutorizado = cerrarSesion) { actual ->
+                    JefeInicioScreen(
+                        viewModel = viewModel(factory = factory.conUsuario(actual.id)),
+                        subtitulo = subtituloDe(actual),
+                        onAbrirJornada = { navController.navigate(Routes.jefeJornada(it)) },
+                        onCerrarSesion = cerrarSesion
+                    )
+                }
+            }
+
+            composable(Routes.JEFE_JORNADA, arguments = argumentoJornada) { entrada ->
+                RequiereRol(usuario, Rol.JEFE, onNoAutorizado = cerrarSesion) { actual ->
+                    JornadaDetalleScreen(
+                        viewModel = viewModel(factory = factory.conUsuario(actual.id).conJornada(entrada.jornadaId())),
+                        onVolver = { navController.popBackStack() }
+                    )
+                }
+            }
+
+            composable(Routes.GERENCIA_INICIO) {
+                RequiereRol(usuario, Rol.GERENCIA, onNoAutorizado = cerrarSesion) { actual ->
+                    GerenciaScreen(
+                        viewModel = viewModel(factory = factory),
+                        subtitulo = subtituloDe(actual),
+                        onCerrarSesion = cerrarSesion
+                    )
+                }
+            }
+
+            composable(Routes.ADMIN_INICIO) {
+                RequiereRol(usuario, Rol.ADMIN, onNoAutorizado = cerrarSesion) { actual ->
+                    AdminInicioScreen(
+                        subtitulo = subtituloDe(actual),
+                        onDestinos = { navController.navigate(Routes.ADMIN_DESTINOS) },
+                        onVehiculos = { navController.navigate(Routes.ADMIN_VEHICULOS) },
+                        onTramos = { navController.navigate(Routes.ADMIN_TRAMOS) },
+                        onTarifa = { navController.navigate(Routes.ADMIN_TARIFA) },
+                        onUsuarios = { navController.navigate(Routes.ADMIN_USUARIOS) },
+                        onCerrarSesion = cerrarSesion
+                    )
+                }
+            }
+
+            composable(Routes.ADMIN_DESTINOS) {
+                RequiereRol(usuario, Rol.ADMIN, onNoAutorizado = cerrarSesion) { actual ->
+                    DestinosScreen(viewModel(factory = factory.conUsuario(actual.id))) { navController.popBackStack() }
+                }
+            }
+
+            composable(Routes.ADMIN_VEHICULOS) {
+                RequiereRol(usuario, Rol.ADMIN, onNoAutorizado = cerrarSesion) { actual ->
+                    VehiculosScreen(viewModel(factory = factory.conUsuario(actual.id))) { navController.popBackStack() }
+                }
+            }
+
+            composable(Routes.ADMIN_TRAMOS) {
+                RequiereRol(usuario, Rol.ADMIN, onNoAutorizado = cerrarSesion) { actual ->
+                    TramosScreen(viewModel(factory = factory.conUsuario(actual.id))) { navController.popBackStack() }
+                }
+            }
+
+            composable(Routes.ADMIN_TARIFA) {
+                RequiereRol(usuario, Rol.ADMIN, onNoAutorizado = cerrarSesion) { actual ->
+                    TarifaScreen(viewModel(factory = factory.conUsuario(actual.id))) { navController.popBackStack() }
+                }
+            }
+
+            composable(Routes.ADMIN_USUARIOS) {
+                RequiereRol(usuario, Rol.ADMIN, onNoAutorizado = cerrarSesion) { actual ->
+                    UsuariosScreen(viewModel(factory = factory.conUsuario(actual.id))) { navController.popBackStack() }
+                }
             }
         }
     }

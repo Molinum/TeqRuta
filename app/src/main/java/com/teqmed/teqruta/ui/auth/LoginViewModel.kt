@@ -52,11 +52,8 @@ class LoginViewModel(private val authRepository: AuthRepository) : ViewModel() {
                 is ResultadoLogin.SinConexion -> _estado.update {
                     it.copy(cargando = false, errorGeneral = resultado.mensaje)
                 }
-                ResultadoLogin.UsuarioInactivo -> _estado.update {
-                    it.copy(
-                        cargando = false,
-                        errorGeneral = "Tu usuario está desactivado. Contacta al administrador."
-                    )
+                is ResultadoLogin.UsuarioInactivo -> _estado.update {
+                    it.copy(cargando = false, errorGeneral = resultado.mensaje)
                 }
             }
         }
