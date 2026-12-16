@@ -8,18 +8,22 @@ Uso:  python app.py            (crea teqruta.db con datos de ejemplo si no exist
       python app.py --reset    (borra y recrea la base de datos)
 Variables de entorno opcionales: TEQRUTA_DB, TEQRUTA_API_KEY, PORT.
 """
+import functools
+import hashlib
+import hmac
 import os
 import re
+import secrets
 import sqlite3
 import sys
 import time
 import uuid as uuidlib
 
 from flask import Flask, g, jsonify, request, send_from_directory
+from werkzeug.security import check_password_hash, generate_password_hash
 
 import costos
 import seed
-from seed import sha256
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("TEQRUTA_DB", os.path.join(BASE, "teqruta.db"))
@@ -34,6 +38,8 @@ REGEX_FOTO = re.compile(r"^[0-9a-f]{32}\.jpg$")
 ROLES = ("TECNICO", "JEFE", "GERENCIA", "ADMIN")
 COMBUSTIBLES = ("BENCINA_93", "BENCINA_95", "BENCINA_97", "DIESEL")
 ESTADOS_FINALES = ("VALIDADA", "RECHAZADA")
+# Largo para que un técnico pueda trabajar varios días sin conexión y aún enviar lo pendiente
+DURACION_SESION_MS = 30 * 24 * 60 * 60 * 1000
 
 app = Flask(__name__)
 # La app reduce las fotos a ~200 KB antes de subirlas; esto solo frena envíos abusivos
@@ -66,13 +72,17 @@ def init_db(reset=False):
 
 
 def migrar(ruta):
-    """Agrega el combustible a una base creada antes de que existiera, sin perder sus datos.
+    """Pone al día una base creada con una versión anterior, sin perder sus datos.
 
-    Los vehículos quedan con diésel y la tarifa que había se copia a cada combustible, así los
-    costos ya calculados no cambian; el administrador actualiza cada una después.
+    - Combustible: los vehículos quedan con diésel y la tarifa que había se copia a cada
+      combustible, así los costos ya calculados no cambian; el administrador ajusta cada una.
+    - Sesiones: se crea la tabla. Las contraseñas antiguas (SHA-256 sin sal) se convierten al
+      formato nuevo la próxima vez que su usuario inicia sesión.
     """
     conn = sqlite3.connect(ruta)
     try:
+        conn.execute("CREATE TABLE IF NOT EXISTS sesiones (token TEXT PRIMARY KEY, "
+                     "usuarioId INTEGER NOT NULL REFERENCES usuarios(id), expira INTEGER NOT NULL)")
         columnas = {r[1] for r in conn.execute("PRAGMA table_info(vehiculos)")}
         if "combustible" not in columnas:
             conn.execute("ALTER TABLE vehiculos ADD COLUMN combustible TEXT NOT NULL DEFAULT 'DIESEL'")
@@ -141,6 +151,41 @@ def exigir_clave():
     if request.path.startswith("/api/") and request.path != "/api/health":
         if request.headers.get("X-API-Key") != API_KEY:
             raise ApiError("Clave de API inválida", 401)
+
+
+def requiere(*roles):
+    """Exige una sesión válida y, si se indican, uno de los [roles]. Deja el usuario en g.usuario.
+
+    La clave de API solo dice que la llamada viene de la app; el token dice qué usuario la hace,
+    y es lo que permite que cada rol haga solo lo suyo.
+    """
+    def decorador(funcion):
+        @functools.wraps(funcion)
+        def envoltura(*args, **kwargs):
+            encabezado = request.headers.get("Authorization", "")
+            token = encabezado[7:] if encabezado.startswith("Bearer ") else ""
+            usuario = fila("SELECT u.* FROM sesiones s JOIN usuarios u ON u.id = s.usuarioId "
+                           "WHERE s.token = ? AND s.expira > ? AND u.activo = 1", token, ahora_ms())
+            if not usuario:
+                raise ApiError("Tu sesión expiró. Vuelve a iniciar sesión.", 401)
+            if roles and usuario["rol"] not in roles:
+                raise ApiError("Tu perfil no tiene permiso para esta acción", 403)
+            g.usuario = usuario
+            return funcion(*args, **kwargs)
+        return envoltura
+    return decorador
+
+
+def hash_password(password):
+    """Hash con sal (scrypt o pbkdf2, según Werkzeug): dos contraseñas iguales no se ven iguales."""
+    return generate_password_hash(password)
+
+
+def password_correcta(password, guardado):
+    """Acepta el formato nuevo y el SHA-256 de las bases creadas antes de este cambio."""
+    if ":" in guardado:
+        return check_password_hash(guardado, password)
+    return hmac.compare_digest(guardado, hashlib.sha256(password.encode()).hexdigest())
 
 
 def cuerpo():
@@ -233,17 +278,36 @@ def health():
 
 @app.post("/api/login")
 def login():
-    """Valida correo y contraseña. Mismo mensaje si el correo no existe o la clave no coincide (RF-AUT-01)."""
+    """Valida correo y contraseña y abre una sesión. Mismo mensaje si el correo no existe o la
+    clave no coincide (RF-AUT-01), para no revelar qué correos están registrados."""
     d = cuerpo()
+    password = texto(d, "password", "La contraseña")
     usuario = fila("SELECT * FROM usuarios WHERE email = ?", texto(d, "email", "El correo").lower())
-    if not usuario or usuario["passwordHash"] != sha256(texto(d, "password", "La contraseña")):
+    if not usuario or not password_correcta(password, usuario["passwordHash"]):
         raise ApiError("Correo o contraseña incorrectos", 401)
     if not usuario["activo"]:
         raise ApiError("Tu usuario está desactivado. Contacta al administrador.", 403)
-    return jsonify(usuario_dict(usuario))
+    conexion = db()
+    if ":" not in usuario["passwordHash"]:
+        conexion.execute("UPDATE usuarios SET passwordHash = ? WHERE id = ?", (hash_password(password), usuario["id"]))
+    token = secrets.token_urlsafe(32)
+    conexion.execute("DELETE FROM sesiones WHERE expira <= ?", (ahora_ms(),))
+    conexion.execute("INSERT INTO sesiones (token, usuarioId, expira) VALUES (?, ?, ?)",
+                     (token, usuario["id"], ahora_ms() + DURACION_SESION_MS))
+    conexion.commit()
+    return jsonify(usuario=usuario_dict(usuario), token=token)
+
+
+@app.post("/api/logout")
+@requiere()
+def logout():
+    db().execute("DELETE FROM sesiones WHERE token = ?", (request.headers["Authorization"][7:],))
+    db().commit()
+    return jsonify(ok=True)
 
 
 @app.get("/api/catalogos")
+@requiere()
 def catalogos():
     conexion = db()
     return jsonify(
@@ -258,6 +322,7 @@ def catalogos():
 # ---------------------------------------------------------------- mantenedores (admin)
 
 @app.post("/api/destinos")
+@requiere("ADMIN")
 def guardar_destino():
     d = cuerpo()
     id_ = id_de(d)
@@ -286,6 +351,7 @@ def guardar_destino():
 
 
 @app.post("/api/vehiculos")
+@requiere("ADMIN")
 def guardar_vehiculo():
     d = cuerpo()
     id_ = id_de(d)
@@ -308,6 +374,7 @@ def guardar_vehiculo():
 
 
 @app.post("/api/usuarios")
+@requiere("ADMIN")
 def guardar_usuario():
     d = cuerpo()
     id_ = id_de(d)
@@ -324,7 +391,10 @@ def guardar_usuario():
     if id_ and not actual:
         raise ApiError("Usuario no encontrado", 404)
     # Al editar sin escribir una contraseña nueva se conserva la actual
-    password_hash = (d.get("passwordHash") or "").strip() or (actual["passwordHash"] if actual else "")
+    password = d.get("password") or ""
+    if password and len(password) < 6:
+        raise ApiError("La contraseña debe tener al menos 6 caracteres")
+    password_hash = hash_password(password) if password else (actual["passwordHash"] if actual else "")
     if not password_hash:
         raise ApiError("La contraseña es obligatoria")
     if fila("SELECT 1 FROM usuarios WHERE email = ? AND id != ?", email, id_):
@@ -336,6 +406,7 @@ def guardar_usuario():
 
 
 @app.post("/api/tramos")
+@requiere("ADMIN")
 def guardar_tramo():
     """Crea el tramo o, si ya existe para ese par, una nueva versión (RF-ADM-04)."""
     d = cuerpo()
@@ -364,6 +435,7 @@ def guardar_tramo():
 
 
 @app.post("/api/tarifas")
+@requiere("ADMIN")
 def registrar_tarifa():
     d = cuerpo()
     precio = numero(d, "precioLitro", "El precio", 0, estricto=True)
@@ -381,6 +453,7 @@ def registrar_tarifa():
 # ---------------------------------------------------------------- fotos del odómetro
 
 @app.post("/api/fotos")
+@requiere("TECNICO")
 def subir_foto():
     """Recibe una foto JPEG en el cuerpo y devuelve el nombre con que quedó guardada."""
     datos = request.get_data()
@@ -394,6 +467,7 @@ def subir_foto():
 
 
 @app.get("/api/fotos/<nombre>")
+@requiere()
 def obtener_foto(nombre):
     if not REGEX_FOTO.match(nombre):
         raise ApiError("Foto no encontrada", 404)
@@ -422,6 +496,7 @@ def jornada_dict(r):
 
 
 @app.get("/api/vehiculos/<int:vehiculo_id>/ultimo-km")
+@requiere("TECNICO")
 def ultimo_km(vehiculo_id):
     """Km final de la última jornada cerrada del vehículo, de cualquier técnico (último odómetro conocido)."""
     r = fila("SELECT kmFinal FROM jornadas WHERE vehiculoId = ? AND kmFinal IS NOT NULL ORDER BY fin DESC LIMIT 1",
@@ -430,11 +505,10 @@ def ultimo_km(vehiculo_id):
 
 
 @app.get("/api/jornadas")
+@requiere()
 def listar_jornadas():
-    """Jornadas que el usuario puede ver (RN-15) modificadas después de `desde`."""
-    usuario = fila("SELECT * FROM usuarios WHERE id = ? AND activo = 1", request.args.get("usuarioId", type=int))
-    if not usuario:
-        raise ApiError("Usuario no encontrado", 404)
+    """Jornadas que el usuario de la sesión puede ver (RN-15) modificadas después de `desde`."""
+    usuario = g.usuario
     desde = request.args.get("desde", 0, type=int)
     # Se fija antes de consultar: lo que se escriba mientras tanto llegará en la próxima descarga
     ahora = ahora_ms()
@@ -450,8 +524,12 @@ def listar_jornadas():
 
 
 @app.put("/api/jornadas/<uuid>")
+@requiere("TECNICO", "JEFE")
 def subir_jornada(uuid):
-    """Crea o actualiza una jornada con sus traslados. Idempotente: se puede reenviar sin riesgo."""
+    """Crea o actualiza una jornada con sus traslados. Idempotente: se puede reenviar sin riesgo.
+
+    El técnico registra sus propias jornadas; el jefe solo valida o rechaza las de su equipo.
+    """
     d = cuerpo()
     existente = fila("SELECT * FROM jornadas WHERE uuid = ?", uuid)
     # Una jornada Validada o Rechazada no la modifica nadie (RN-10); un envío atrasado de un
@@ -459,8 +537,15 @@ def subir_jornada(uuid):
     if existente and (existente["estado"] in ESTADOS_FINALES or
                       (existente["estado"] == "CERRADA" and d.get("estado") == "ABIERTA")):
         return jsonify(jornada_dict(existente) | {"ignorada": True})
+    if g.usuario["rol"] == "JEFE":
+        return revisar_jornada(existente, d)
 
     tecnico = entero(d, "tecnicoId", "El técnico")
+    if tecnico != g.usuario["id"] or (existente and existente["tecnicoId"] != tecnico):
+        raise ApiError("Solo puedes registrar tus propias jornadas", 403)
+    # Validar o rechazar es del jefe; el técnico solo llega a Validada por la validación automática
+    if d.get("estado") == "RECHAZADA" or (d.get("estado") == "VALIDADA" and not d.get("validacionAutomatica")):
+        raise ApiError("Solo el jefe de servicio puede validar o rechazar una jornada", 403)
     vehiculo = fila("SELECT * FROM vehiculos WHERE id = ?", entero(d, "vehiculoId", "El vehículo"))
     if not fila("SELECT 1 FROM usuarios WHERE id = ? AND rol = 'TECNICO'", tecnico):
         raise ApiError("Técnico no encontrado", 404)
@@ -513,6 +598,27 @@ def subir_jornada(uuid):
                 actual["id"] if actual else None)
     conexion.commit()
     return jsonify(jornada_dict(fila("SELECT * FROM jornadas WHERE id = ?", jornada_id)))
+
+
+def revisar_jornada(existente, d):
+    """El jefe valida o rechaza una jornada Cerrada de un técnico a su cargo (RF-JEF-04/05, RN-15).
+
+    Solo cambian el estado y el comentario: los km, costos y traslados quedan como los registró
+    el técnico, aunque la app del jefe envíe otra cosa.
+    """
+    if not existente or not fila("SELECT 1 FROM usuarios WHERE id = ? AND jefeId = ?",
+                                 existente["tecnicoId"], g.usuario["id"]):
+        raise ApiError("Esta jornada no corresponde a tu equipo", 403)
+    if existente["estado"] != "CERRADA":
+        raise ApiError("Solo se puede revisar una jornada cerrada")
+    estado = opcion(d, "estado", "El estado", ESTADOS_FINALES)
+    comentario = (d.get("comentarioJefe") or "").strip() or None
+    if estado == "RECHAZADA" and not comentario:
+        raise ApiError("Para rechazar una jornada el comentario es obligatorio")
+    db().execute("UPDATE jornadas SET estado = ?, comentarioJefe = ?, actualizadoEn = ? WHERE id = ?",
+                 (estado, comentario if estado == "RECHAZADA" else None, ahora_ms(), existente["id"]))
+    db().commit()
+    return jsonify(jornada_dict(fila("SELECT * FROM jornadas WHERE id = ?", existente["id"])))
 
 
 def preparar_traslado(t, vehiculo):

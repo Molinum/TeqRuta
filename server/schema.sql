@@ -113,3 +113,11 @@ CREATE INDEX index_traslados_jornadaId ON traslados(jornadaId);
 CREATE INDEX index_traslados_origenId ON traslados(origenId);
 CREATE INDEX index_traslados_destinoId ON traslados(destinoId);
 CREATE INDEX index_traslados_tramoId ON traslados(tramoId);
+
+-- Sesiones abiertas: el login entrega un token aleatorio y cada llamada lo envía en
+-- "Authorization: Bearer <token>"; así el servidor sabe quién llama sin confiar en la app.
+CREATE TABLE IF NOT EXISTS sesiones (
+    token TEXT PRIMARY KEY,
+    usuarioId INTEGER NOT NULL REFERENCES usuarios(id),
+    expira INTEGER NOT NULL
+);

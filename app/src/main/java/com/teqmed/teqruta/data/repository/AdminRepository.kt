@@ -8,6 +8,7 @@ import com.teqmed.teqruta.data.local.entity.Usuario
 import com.teqmed.teqruta.data.local.entity.Vehiculo
 import com.teqmed.teqruta.data.local.DatosLocales
 import com.teqmed.teqruta.data.remote.TeqRutaApi
+import com.teqmed.teqruta.data.remote.UsuarioEnvioDto
 import com.teqmed.teqruta.data.sync.Sincronizador
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -47,7 +48,10 @@ class AdminRepository(
         cat.usuarios.sortedBy { it.nombre }
     }
 
-    suspend fun guardarUsuario(usuario: Usuario): Result<Unit> = escribir { api().guardarUsuario(usuario) }
+    /** [password] vacía conserva la contraseña actual del usuario. */
+    suspend fun guardarUsuario(usuario: Usuario, password: String = ""): Result<Unit> = escribir {
+        api().guardarUsuario(UsuarioEnvioDto.de(usuario, password))
+    }
 
     /** Todas las versiones de todos los tramos, con los nombres de origen y destino. */
     fun observarTramos(): Flow<List<TramoConNombres>> = datos.observarCatalogo().map { cat ->

@@ -195,7 +195,7 @@ class Sincronizador(
     private suspend fun bajarJornadas() {
         val usuario = usuarioId ?: return
         val clave = CLAVE_DESDE + usuario
-        val respuesta = api().jornadas(usuario, prefs.getLong(clave, 0L))
+        val respuesta = api().jornadas(prefs.getLong(clave, 0L))
         db.withTransaction {
             for (dto in respuesta.jornadas) {
                 val local = db.jornadaDao().obtenerPorUuid(dto.uuid)
