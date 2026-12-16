@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import androidx.sqlite.db.SupportSQLiteDatabase
 import com.teqmed.teqruta.data.local.dao.DestinoDao
 import com.teqmed.teqruta.data.local.dao.JornadaDao
 import com.teqmed.teqruta.data.local.dao.TarifaDao
@@ -19,9 +18,6 @@ import com.teqmed.teqruta.data.local.entity.Tramo
 import com.teqmed.teqruta.data.local.entity.Traslado
 import com.teqmed.teqruta.data.local.entity.Usuario
 import com.teqmed.teqruta.data.local.entity.Vehiculo
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 @Database(
     entities = [
@@ -33,7 +29,7 @@ import kotlinx.coroutines.launch
         Jornada::class,
         Traslado::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -46,13 +42,14 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun trasladoDao(): TrasladoDao
 
     companion object {
-        private fun poblar(context: Context) {
-            CoroutineScope(Dispatchers.IO).launch { SeedData.poblar(obtener(context)) }
-        }
-
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
+        /**
+         * Copia local de los datos: el catálogo que bajó del servidor y las jornadas del usuario,
+         * incluidas las que se registraron sin conexión y aún no se envían. Parte vacía; se llena
+         * con la primera sincronización después del login.
+         */
         fun obtener(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -60,20 +57,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "teqruta.db"
                 )
-                    // Precarga los datos de ejemplo la primera vez que se crea la BD
-                    .addCallback(object : Callback() {
-                        override fun onCreate(db: SupportSQLiteDatabase) {
-                            super.onCreate(db)
-                            poblar(context)
-                        }
-
-                        // Room no llama a onCreate al recrear las tablas tras un cambio de esquema
-                        override fun onDestructiveMigration(db: SupportSQLiteDatabase) {
-                            super.onDestructiveMigration(db)
-                            poblar(context)
-                        }
-                    })
-                    // Durante el desarrollo: si cambia el esquema se recrea la BD
+                    // Si cambia el esquema se recrea la BD: el servidor tiene la copia oficial
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }

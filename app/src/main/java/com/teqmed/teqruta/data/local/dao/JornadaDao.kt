@@ -77,4 +77,15 @@ interface JornadaDao {
 
     @Query(SELECT_RESUMEN + " WHERE j.id = :id")
     suspend fun obtenerResumen(id: Long): JornadaResumen?
+
+    @Query("SELECT * FROM jornadas")
+    fun observarTodas(): Flow<List<Jornada>>
+
+    /** Jornadas con cambios que aún no llegan al servidor (se muestran en la barra superior). */
+    @Query("SELECT COUNT(*) FROM jornadas WHERE pendienteSync = 1")
+    fun observarCantidadPendientes(): Flow<Int>
+
+    /** Al cerrar sesión: borra la copia local de lo ya enviado y conserva lo pendiente. */
+    @Query("DELETE FROM jornadas WHERE pendienteSync = 0")
+    suspend fun eliminarSincronizadas()
 }

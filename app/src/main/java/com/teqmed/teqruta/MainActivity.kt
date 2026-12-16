@@ -20,7 +20,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as TeqRutaApp
         val factory = ViewModelFactory(app)
-        val actualizacion = ControlActualizacion(app.datos.estado, app.datos::actualizarTodo)
+        val actualizacion = ControlActualizacion(
+            app.sincronizador.estado, app.sincronizador.pendientes, app.sincronizador::sincronizarAhora
+        )
         setContent {
             TeqRutaTheme {
                 CompositionLocalProvider(

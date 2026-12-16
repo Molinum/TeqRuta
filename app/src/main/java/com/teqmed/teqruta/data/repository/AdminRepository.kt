@@ -6,8 +6,9 @@ import com.teqmed.teqruta.data.local.entity.Tramo
 import com.teqmed.teqruta.data.local.entity.TramoConNombres
 import com.teqmed.teqruta.data.local.entity.Usuario
 import com.teqmed.teqruta.data.local.entity.Vehiculo
-import com.teqmed.teqruta.data.remote.DatosRemotos
+import com.teqmed.teqruta.data.local.DatosLocales
 import com.teqmed.teqruta.data.remote.TeqRutaApi
+import com.teqmed.teqruta.data.sync.Sincronizador
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -15,18 +16,19 @@ import kotlinx.coroutines.flow.map
  * Mantenedores del administrador: destinos, vehículos, tramos, tarifas y usuarios.
  * Nada se elimina: lo que tiene registros asociados se desactiva (RN-13).
  *
- * Cada cambio se envía a la API, que lo valida y asigna los ids; luego se vuelve a pedir el
- * catálogo para que todas las pantallas lo muestren.
+ * El catálogo es del servidor, así que estos cambios necesitan conexión: se envían a la API, que
+ * los valida y asigna los ids, y luego se baja el catálogo a la base local para que todas las
+ * pantallas lo muestren.
  */
 class AdminRepository(
     private val api: () -> TeqRutaApi,
-    private val datos: DatosRemotos
+    private val datos: DatosLocales,
+    private val sincronizador: Sincronizador
 ) {
 
-    private suspend fun escribir(remoto: suspend () -> Unit): Result<Unit> = llamarApi {
+    private suspend fun escribir(remoto: suspend () -> Unit): Result<Unit> = ejecutar {
         remoto()
-        datos.cargarCatalogo()
-        Unit
+        sincronizador.bajarCatalogo()
     }
 
     fun observarDestinos(): Flow<List<Destino>> = datos.observarCatalogo().map { cat ->

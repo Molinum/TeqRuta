@@ -5,9 +5,9 @@ import com.teqmed.teqruta.data.local.entity.Jornada
 import com.teqmed.teqruta.data.local.entity.JornadaResumen
 import com.teqmed.teqruta.data.local.entity.Traslado
 import com.teqmed.teqruta.data.local.entity.TrasladoConNombres
+import com.teqmed.teqruta.data.local.DatosLocales
+import com.teqmed.teqruta.data.local.JornadaConTraslados
 import com.teqmed.teqruta.data.remote.CatalogosDto
-import com.teqmed.teqruta.data.remote.DatosRemotos
-import com.teqmed.teqruta.data.remote.JornadaConTraslados
 import com.teqmed.teqruta.data.remote.mensajeDeError
 import com.teqmed.teqruta.domain.calculo.CalculadoraCosto
 import com.teqmed.teqruta.domain.calculo.PoliticaValidacion
@@ -24,8 +24,8 @@ import kotlin.coroutines.cancellation.CancellationException
 /** Error de negocio con un mensaje apto para mostrar al usuario. */
 class ReglaNegocioException(mensaje: String) : Exception(mensaje)
 
-/** Ejecuta una escritura en la API y convierte los errores de red o del servidor en un mensaje para el usuario. */
-internal suspend fun <T> llamarApi(bloque: suspend () -> T): Result<T> = try {
+/** Ejecuta una operación y convierte los errores de red, del servidor o de negocio en un mensaje para el usuario. */
+internal suspend fun <T> ejecutar(bloque: suspend () -> T): Result<T> = try {
     Result.success(bloque())
 } catch (e: CancellationException) {
     throw e
@@ -42,14 +42,16 @@ data class Coordenadas(val lat: Double, val lon: Double)
 data class ResultadoLlegada(val traslado: Traslado, val estadoJornada: EstadoJornada?)
 
 /**
- * Jornadas de los técnicos y los traslados que las componen, leídas y escritas a través de la API.
- * Cada cambio envía la jornada completa al servidor, que valida las reglas y recalcula los costos.
- * Las fotos del odómetro se suben antes y la jornada guarda el nombre que les dio el servidor.
+ * Jornadas de los técnicos y los traslados que las componen. Se leen y se escriben en la base
+ * local, así el técnico puede trabajar sin conexión; el sincronizador envía cada cambio al
+ * servidor, que vuelve a validar las reglas y recalcula los costos. Las fotos del odómetro
+ * quedan en el teléfono hasta que se suben.
  */
 class JornadaRepository(
-    private val datos: DatosRemotos,
+    private val datos: DatosLocales,
     private val catalogo: CatalogoRepository,
-    private val fotos: FotoRepository
+    /** Último km del vehículo según el servidor (incluye jornadas de otros técnicos); null sin conexión. */
+    private val ultimoKmRemoto: suspend (Long) -> Int? = { null }
 ) {
     private val alertas = setOf(MarcaTraslado.DESVIACION, MarcaTraslado.NO_CATALOGADO)
 
@@ -98,7 +100,7 @@ class JornadaRepository(
         }
     }
 
-    private suspend fun revisar(jornadaId: Long, jefeId: Long, cambio: (Jornada) -> Jornada): Result<Unit> = llamarApi {
+    private suspend fun revisar(jornadaId: Long, jefeId: Long, cambio: (Jornada) -> Jornada): Result<Unit> = ejecutar {
         val actual = datos.jornadas().find { it.jornada.id == jornadaId }
             ?: throw ReglaNegocioException("Jornada no encontrada")
         if (catalogo.obtenerUsuario(actual.jornada.tecnicoId)?.jefeId != jefeId) {
@@ -115,7 +117,9 @@ class JornadaRepository(
     /** Km oficiales del tramo, para saber si un km declarado exigirá explicar un motivo. */
     suspend fun obtenerKmOficial(tramoId: Long): Double? = catalogo.obtenerTramo(tramoId)?.kmOficial
 
-    suspend fun obtenerUltimoKmVehiculo(vehiculoId: Long): Int? = datos.ultimoKm(vehiculoId)
+    /** El mayor entre lo que sabe el servidor y lo registrado en el teléfono sin conexión. */
+    suspend fun obtenerUltimoKmVehiculo(vehiculoId: Long): Int? =
+        listOfNotNull(ultimoKmRemoto(vehiculoId), datos.ultimoKm(vehiculoId)).maxOrNull()
 
     /**
      * Abre una jornada para el técnico (RF-TEC-01). Falla si el técnico ya tiene una jornada
@@ -127,7 +131,7 @@ class JornadaRepository(
         kmInicial: Int,
         fotoUri: String?,
         ubicacion: Coordenadas?
-    ): Result<Long> = llamarApi {
+    ): Result<Long> = ejecutar {
         if (abiertaDe(datos.jornadas(), tecnicoId) != null) {
             throw ReglaNegocioException("Ya tienes una jornada abierta")
         }
@@ -136,13 +140,11 @@ class JornadaRepository(
             vehiculoId = vehiculoId,
             inicio = System.currentTimeMillis(),
             kmInicial = kmInicial,
-            fotoInicioUri = fotoUri?.let { fotos.subir(it) },
+            fotoInicioUri = fotoUri,
             latInicio = ubicacion?.lat,
             lonInicio = ubicacion?.lon
         )
-        val id = datos.guardarJornada(nueva, emptyList()).jornada.id
-        fotoUri?.let { fotos.borrarLocal(it) }
-        id
+        datos.guardarJornada(nueva, emptyList()).jornada.id
     }
 
     /** Lugar donde está el técnico: el destino del último traslado o la sede. */
@@ -164,7 +166,7 @@ class JornadaRepository(
      * Registra la salida hacia [destinoId] (RF-TEC-04). Si no existe un tramo oficial vigente
      * el traslado queda sin tramo y se marcará como no catalogado al llegar (RF-TEC-05).
      */
-    suspend fun registrarSalida(tecnicoId: Long, destinoId: Long, ubicacion: Coordenadas?): Result<Long> = llamarApi {
+    suspend fun registrarSalida(tecnicoId: Long, destinoId: Long, ubicacion: Coordenadas?): Result<Long> = ejecutar {
         val abierta = abiertaDe(datos.jornadas(), tecnicoId)
             ?: throw ReglaNegocioException("No tienes una jornada abierta")
         val jornada = abierta.jornada
@@ -197,8 +199,8 @@ class JornadaRepository(
 
     /**
      * Registra la llegada del traslado (RF-TEC-09, RN-04). La app calcula el resultado para exigir
-     * el motivo si hay alerta (RF-TEC-16); el servidor lo vuelve a calcular con su catálogo y su
-     * respuesta es la que vale. Si el destino es la sede, además cierra la jornada (RF-TEC-11,
+     * el motivo si hay alerta (RF-TEC-16) y mostrarlo aunque no haya conexión; al sincronizar, el
+     * servidor lo vuelve a calcular con su catálogo y su resultado es el que queda. Si el destino es la sede, además cierra la jornada (RF-TEC-11,
      * RF-TEC-12): queda Validada si ningún traslado tiene alertas y Cerrada, pendiente del jefe,
      * si alguno las tiene ([PoliticaValidacion]).
      */
@@ -209,7 +211,7 @@ class JornadaRepository(
         ubicacion: Coordenadas?,
         motivoTipo: MotivoDesvio? = null,
         motivoDetalle: String? = null
-    ): Result<ResultadoLlegada> = llamarApi {
+    ): Result<ResultadoLlegada> = ejecutar {
         val actual = datos.jornadas().find { j -> j.traslados.any { it.id == trasladoId } }
             ?: throw ReglaNegocioException("Traslado no encontrado")
         val jornada = actual.jornada
@@ -231,13 +233,12 @@ class JornadaRepository(
             throw ReglaNegocioException("Indica qué ocurrió en este traslado")
         }
         val ahora = System.currentTimeMillis()
-        val fotoSubida = fotoUri?.let { fotos.subir(it) }
         val actualizado = traslado.copy(
             horaLlegada = ahora,
             kmFin = kmFin,
             latLlegada = ubicacion?.lat,
             lonLlegada = ubicacion?.lon,
-            fotoUri = fotoSubida,
+            fotoUri = fotoUri,
             costo = resultado.costo,
             desviacionPct = resultado.desviacionPct,
             marca = resultado.marca,
@@ -252,7 +253,7 @@ class JornadaRepository(
             jornada.copy(
                 fin = ahora,
                 kmFinal = kmFin,
-                fotoCierreUri = fotoSubida,
+                fotoCierreUri = fotoUri,
                 estado = estado,
                 validacionAutomatica = estado == EstadoJornada.VALIDADA
             )
@@ -260,7 +261,6 @@ class JornadaRepository(
             jornada
         }
         val guardada = datos.guardarJornada(jornadaNueva, traslados)
-        fotoUri?.let { fotos.borrarLocal(it) }
         ResultadoLlegada(
             traslado = guardada.traslados.first { it.uuid == traslado.uuid },
             estadoJornada = guardada.jornada.estado.takeIf { cierra }
