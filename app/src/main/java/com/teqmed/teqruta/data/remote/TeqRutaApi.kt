@@ -8,6 +8,7 @@ import com.teqmed.teqruta.data.local.entity.Vehiculo
 import com.teqmed.teqruta.domain.model.EstadoJornada
 import com.teqmed.teqruta.domain.model.MarcaTraslado
 import com.teqmed.teqruta.domain.model.MotivoDesvio
+import com.teqmed.teqruta.domain.model.Rol
 import okhttp3.RequestBody
 import okhttp3.ResponseBody
 import retrofit2.http.Body
@@ -23,9 +24,13 @@ import retrofit2.http.Query
  */
 interface TeqRutaApi {
 
-    /** Devuelve el usuario si el correo y la contraseña son correctos; 401 o 403 si no. */
+    /** Devuelve el usuario y el token de su sesión si el correo y la contraseña son correctos; 401 o 403 si no. */
     @POST("login")
-    suspend fun login(@Body credenciales: CredencialesDto): Usuario
+    suspend fun login(@Body credenciales: CredencialesDto): SesionDto
+
+    /** Cierra la sesión en el servidor: el token deja de servir. */
+    @POST("logout")
+    suspend fun logout()
 
     @GET("catalogos")
     suspend fun catalogos(): CatalogosDto
@@ -37,7 +42,7 @@ interface TeqRutaApi {
     suspend fun guardarVehiculo(@Body vehiculo: Vehiculo): Vehiculo
 
     @POST("usuarios")
-    suspend fun guardarUsuario(@Body usuario: Usuario): Usuario
+    suspend fun guardarUsuario(@Body usuario: UsuarioEnvioDto): Usuario
 
     /** Crea el tramo o, si ya existe para ese par, una nueva versión. */
     @POST("tramos")
@@ -56,9 +61,9 @@ interface TeqRutaApi {
     @GET("vehiculos/{id}/ultimo-km")
     suspend fun ultimoKm(@Path("id") vehiculoId: Long): UltimoKmDto
 
-    /** Jornadas que el usuario puede ver, modificadas después de [desde] (milisegundos). */
+    /** Jornadas que el usuario de la sesión puede ver, modificadas después de [desde] (milisegundos). */
     @GET("jornadas")
-    suspend fun jornadas(@Query("usuarioId") usuarioId: Long, @Query("desde") desde: Long = 0): JornadasDto
+    suspend fun jornadas(@Query("desde") desde: Long = 0): JornadasDto
 
     /** Crea o actualiza la jornada con sus traslados; el servidor recalcula los costos. */
     @PUT("jornadas/{uuid}")
@@ -66,6 +71,23 @@ interface TeqRutaApi {
 }
 
 data class CredencialesDto(val email: String, val password: String)
+
+data class SesionDto(val usuario: Usuario, val token: String)
+
+/** Usuario que envía el administrador: lleva la contraseña y el servidor genera su hash. */
+data class UsuarioEnvioDto(
+    val id: Long,
+    val nombre: String,
+    val email: String,
+    val password: String,
+    val rol: Rol,
+    val jefeId: Long?,
+    val activo: Boolean
+) {
+    companion object {
+        fun de(u: Usuario, password: String) = UsuarioEnvioDto(u.id, u.nombre, u.email, password, u.rol, u.jefeId, u.activo)
+    }
+}
 
 data class UltimoKmDto(val kmFinal: Int?)
 

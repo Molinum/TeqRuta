@@ -6,8 +6,9 @@ Usuarios de prueba (correo / contraseña):
   gerencia@teqmed.cl / gerencia123    tecnico@teqmed.cl / tecnico123
   tecnico2@teqmed.cl / tecnico123     inactivo@teqmed.cl / inactivo123 (desactivado)
 """
-import hashlib
 from datetime import datetime, timedelta
+
+from werkzeug.security import generate_password_hash
 
 import costos
 
@@ -15,10 +16,6 @@ INICIO_2026 = 1_767_225_600_000  # 01-01-2026 00:00 UTC
 MINUTO = 60_000
 # Precio por litro de cada combustible al inicio de 2026 (referencia: precios de la CNE en el Biobío)
 PRECIOS_LITRO = {"BENCINA_93": 1290.0, "BENCINA_95": 1330.0, "BENCINA_97": 1370.0, "DIESEL": 1010.0}
-
-
-def sha256(texto):
-    return hashlib.sha256(texto.encode()).hexdigest()
 
 
 def poblar(conn):
@@ -35,7 +32,7 @@ def usuarios(conn):
     def nuevo(nombre, email, password, rol, jefe_id=None, activo=1):
         return conn.execute(
             "INSERT INTO usuarios (nombre, email, passwordHash, rol, jefeId, activo) VALUES (?,?,?,?,?,?)",
-            (nombre, email, sha256(password), rol, jefe_id, activo)).lastrowid
+            (nombre, email, generate_password_hash(password), rol, jefe_id, activo)).lastrowid
 
     nuevo("Ana Pérez", "admin@teqmed.cl", "admin123", "ADMIN")
     jefe = nuevo("Jorge Soto", "jefe@teqmed.cl", "jefe123", "JEFE")

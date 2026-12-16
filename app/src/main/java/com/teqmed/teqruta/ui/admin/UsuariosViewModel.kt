@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.teqmed.teqruta.data.local.entity.Usuario
 import com.teqmed.teqruta.data.repository.AdminRepository
-import com.teqmed.teqruta.domain.auth.PasswordHasher
 import com.teqmed.teqruta.domain.model.Rol
 import com.teqmed.teqruta.domain.validation.Validators
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -109,18 +108,18 @@ class UsuariosViewModel(
         val rol = f.rol ?: return
         viewModelScope.launch {
             form.update { it?.copy(guardando = true, errorGeneral = null) }
-            val anterior = existentes.firstOrNull { it.id == f.id }
             adminRepository.guardarUsuario(
                 Usuario(
                     id = f.id,
                     nombre = f.nombre.trim(),
                     email = f.email.trim().lowercase(),
-                    passwordHash = if (f.password.isNotEmpty()) PasswordHasher.hash(f.password)
-                    else anterior?.passwordHash.orEmpty(),
+                    passwordHash = "",
                     rol = rol,
                     jefeId = if (rol == Rol.TECNICO) f.jefeId else null,
                     activo = f.activo
-                )
+                ),
+                // El hash lo genera el servidor; vacía al editar conserva la contraseña actual
+                password = f.password
             )
                 .onSuccess { form.value = null }
                 .onFailure { e -> form.update { it?.copy(guardando = false, errorGeneral = e.message) } }
