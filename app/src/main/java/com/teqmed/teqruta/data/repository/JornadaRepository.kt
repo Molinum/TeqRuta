@@ -15,6 +15,8 @@ import com.teqmed.teqruta.domain.model.EstadoJornada
 import com.teqmed.teqruta.domain.model.MarcaTraslado
 import com.teqmed.teqruta.domain.model.MotivoDesvio
 import com.teqmed.teqruta.domain.model.TipoDestino
+import com.teqmed.teqruta.domain.perfil.JornadaVista
+import com.teqmed.teqruta.domain.perfil.Perfil
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -68,48 +70,47 @@ class JornadaRepository(
 
     suspend fun obtenerJornada(id: Long): Jornada? = datos.jornadas().find { it.jornada.id == id }?.jornada
 
-    fun observarResumenesDeTecnico(tecnicoId: Long): Flow<List<JornadaResumen>> = observarResumenes {
-        it.jornada.tecnicoId == tecnicoId
-    }
-
-    fun observarResumenesDeJefe(jefeId: Long): Flow<List<JornadaResumen>> = observarResumenes { it.jefeId == jefeId }
 
     fun observarResumen(jornadaId: Long): Flow<JornadaResumen?> =
         combine(datos.observarJornadas(), datos.observarCatalogo()) { lista, cat ->
             lista.find { it.jornada.id == jornadaId }?.let { resumen(it, cat) }
         }
 
-    /** Jornadas ya cerradas, de la más reciente a la más antigua. */
-    private fun observarResumenes(filtro: (JornadaResumen) -> Boolean): Flow<List<JornadaResumen>> =
+    /**
+     * Jornadas ya cerradas que [perfil] puede ver, de la más reciente a la más antigua. Cada
+     * perfil decide qué ve: el técnico las suyas, el jefe las de su equipo (RN-15).
+     */
+    fun observarResumenes(perfil: Perfil): Flow<List<JornadaResumen>> =
         combine(datos.observarJornadas(), datos.observarCatalogo()) { lista, cat ->
             lista.filter { it.jornada.estado != EstadoJornada.ABIERTA }
                 .mapNotNull { resumen(it, cat) }
-                .filter(filtro)
+                .filter { perfil.puedeVer(it.vista) }
                 .sortedByDescending { it.jornada.inicio }
         }
 
-    /** Pasa una jornada Cerrada a Validada (RF-JEF-04). Solo el jefe del técnico puede hacerlo (RN-15). */
-    suspend fun validar(jornadaId: Long, jefeId: Long): Result<Unit> =
-        revisar(jornadaId, jefeId) { it.copy(estado = EstadoJornada.VALIDADA, comentarioJefe = null) }
+    /** Pasa una jornada Cerrada a Validada (RF-JEF-04). */
+    suspend fun validar(jornadaId: Long, perfil: Perfil): Result<Unit> =
+        revisar(jornadaId, perfil) { it.copy(estado = EstadoJornada.VALIDADA, comentarioJefe = null) }
 
     /** Pasa una jornada Cerrada a Rechazada con un comentario obligatorio (RF-JEF-05, RN-11). */
-    suspend fun rechazar(jornadaId: Long, jefeId: Long, comentario: String): Result<Unit> {
+    suspend fun rechazar(jornadaId: Long, perfil: Perfil, comentario: String): Result<Unit> {
         if (comentario.isBlank()) return Result.failure(ReglaNegocioException("El comentario es obligatorio"))
-        return revisar(jornadaId, jefeId) {
+        return revisar(jornadaId, perfil) {
             it.copy(estado = EstadoJornada.RECHAZADA, comentarioJefe = comentario.trim())
         }
     }
 
-    private suspend fun revisar(jornadaId: Long, jefeId: Long, cambio: (Jornada) -> Jornada): Result<Unit> = ejecutar {
+    private suspend fun revisar(jornadaId: Long, perfil: Perfil, cambio: (Jornada) -> Jornada): Result<Unit> = ejecutar {
         val actual = datos.jornadas().find { it.jornada.id == jornadaId }
             ?: throw ReglaNegocioException("Jornada no encontrada")
-        if (catalogo.obtenerUsuario(actual.jornada.tecnicoId)?.jefeId != jefeId) {
-            throw ReglaNegocioException("Esta jornada no corresponde a tu equipo")
-        }
+        val vista = JornadaVista(
+            tecnicoId = actual.jornada.tecnicoId,
+            jefeDelTecnico = catalogo.obtenerUsuario(actual.jornada.tecnicoId)?.jefeId,
+            estado = actual.jornada.estado
+        )
+        if (!perfil.puedeVer(vista)) throw ReglaNegocioException("Esta jornada no corresponde a tu equipo")
         // Una jornada Validada o Rechazada no la modifica nadie (RN-10)
-        if (actual.jornada.estado != EstadoJornada.CERRADA) {
-            throw ReglaNegocioException("La jornada ya fue revisada")
-        }
+        if (!perfil.puedeRevisar(vista)) throw ReglaNegocioException("Esta jornada no se puede revisar")
         datos.guardarJornada(cambio(actual.jornada), actual.traslados)
         Unit
     }

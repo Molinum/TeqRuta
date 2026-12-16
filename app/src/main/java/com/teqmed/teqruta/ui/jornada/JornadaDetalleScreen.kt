@@ -99,7 +99,7 @@ fun JornadaDetalleScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item { ErrorCard(estado.errorGeneral) }
-                item { Cabecera(resumen, estado.esJefe) }
+                item { Cabecera(resumen, estado.veCostos) }
                 item { Fotos(resumen) }
                 item {
                     Text(
@@ -108,7 +108,7 @@ fun JornadaDetalleScreen(
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
-                items(estado.traslados, key = { it.traslado.id }) { TrasladoDetalle(it, estado.esJefe) }
+                items(estado.traslados, key = { it.traslado.id }) { TrasladoDetalle(it, estado.veCostos) }
             }
         }
     }
@@ -182,7 +182,7 @@ private fun BarraRevision(procesando: Boolean, onRechazar: () -> Unit, onValidar
 }
 
 @Composable
-private fun Cabecera(resumen: JornadaResumen, esJefe: Boolean) {
+private fun Cabecera(resumen: JornadaResumen, veCostos: Boolean) {
     val jornada = resumen.jornada
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -216,7 +216,7 @@ private fun Cabecera(resumen: JornadaResumen, esJefe: Boolean) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (esJefe) {
+            if (veCostos) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -271,7 +271,7 @@ private fun Fotos(resumen: JornadaResumen) {
 }
 
 @Composable
-private fun TrasladoDetalle(item: TrasladoConNombres, esJefe: Boolean) {
+private fun TrasladoDetalle(item: TrasladoConNombres, veCostos: Boolean) {
     val t = item.traslado
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -294,7 +294,7 @@ private fun TrasladoDetalle(item: TrasladoConNombres, esJefe: Boolean) {
             )
             val recorridos = (t.kmFin ?: t.kmInicio) - t.kmInicio
             Linea("Km declarados", formatearKm(recorridos))
-            if (esJefe) {
+            if (veCostos) {
                 Linea("Km oficiales", t.kmOficialUsado?.let(::formatearKmDecimal) ?: "Sin tramo oficial")
                 t.desviacionPct?.let { Linea("Desviación", "${(it * 100).roundToInt()}%") }
                 Linea("Costo", formatearPesos(t.costo ?: 0.0))

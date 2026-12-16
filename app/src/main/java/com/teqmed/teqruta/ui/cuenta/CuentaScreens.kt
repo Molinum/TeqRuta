@@ -115,7 +115,7 @@ fun RecuperarScreen(viewModel: RecuperarViewModel, onVolver: () -> Unit) {
 }
 
 @Composable
-fun PerfilScreen(viewModel: PerfilViewModel, rol: String, onVolver: () -> Unit) {
+fun PerfilScreen(viewModel: PerfilViewModel, rol: String, permisos: List<String>, onVolver: () -> Unit) {
     val estado by viewModel.estado.collectAsState()
     FormularioCuenta("Mi perfil", onVolver) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
@@ -128,6 +128,7 @@ fun PerfilScreen(viewModel: PerfilViewModel, rol: String, onVolver: () -> Unit) 
                 Column {
                     Text("Perfil", style = MaterialTheme.typography.labelMedium)
                     Text(rol, style = MaterialTheme.typography.titleMedium)
+                    permisos.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
                 }
             }
         }
