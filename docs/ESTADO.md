@@ -3,42 +3,48 @@
 Documento para retomar el proyecto sin contexto previo. Resume hacia dónde va el proyecto, qué
 está hecho, por qué se tomaron las decisiones importantes y qué sigue.
 
-Última actualización: 02-12-2026.
+Última actualización: 16-12-2026.
 
 ## 1. Objetivo actual
 
-Entrega de la **Evaluación Final Transversal (EFT)** de DSY1105. Lo que pidió el docente para esta
-entrega:
+Entrega de la **Evaluación Final Transversal (EFT)** de DSY1105. Las pautas están en
+[`EFT_DSY1105_Encargo_ Estudiante.pdf`](EFT_DSY1105_Encargo_%20Estudiante.pdf) y
+[`Ev. Parcial 4_Encargo_Estudiante_ DSY1105.pdf`](Ev.%20Parcial%204_Encargo_Estudiante_%20DSY1105.pdf).
+Indicaciones del docente que mandan sobre la pauta:
 
-- Una **API REST** propia, y que la app **lea y escriba solo a través de ella**. La base local Room
-  se deja de lado por ahora. La tecnología del servidor es libre (se usa Flask + SQLite).
-- **Pruebas unitarias** (pidió alrededor de cinco).
-
-Ambas cosas están cumplidas (ver §2). El trabajo que queda es mejorar lo que ya existe (§4).
+- La tecnología del servidor es libre (se usa Flask + SQLite en vez de Spring Boot).
+- Bastan **5 pruebas unitarias importantes** que se puedan explicar: ver
+  [`PRUEBAS_CLAVE.md`](PRUEBAS_CLAVE.md).
+- Trello no se evalúa en esta entrega.
 
 El caso completo está en [`Caso_DSY1105_TeqRuta .pdf`](Caso_DSY1105_TeqRuta%20.pdf) y los
 requisitos funcionales en [`TeqRuta_requisitos.md`](TeqRuta_requisitos.md).
-[`TeqRuta_notas.md`](TeqRuta_notas.md) es el plan de la EP2 y quedó como registro histórico: varias
-de sus decisiones (todo en Room, sin HTTP, Spring Boot) ya no aplican.
+[`TeqRuta_notas.md`](TeqRuta_notas.md) es el plan de la EP2 y quedó como registro histórico.
 
 ## 2. Qué está hecho
 
 - **App Android** (Kotlin, Jetpack Compose, MVVM) con los cuatro perfiles completos: técnico,
-  jefe de servicio, gerencia y administrador. El detalle de funcionalidades está en el
+  jefe de servicio, gerencia y administrador. Detalle en el
   [README](../README.md#funcionalidades-implementadas).
-- **API REST** en [`server/`](../server/README.md) (Flask + SQLite): login, catálogo, mantenedores,
-  jornadas con sus traslados y fotos del odómetro. Valida las reglas de negocio y recalcula los
-  costos (RF-EFT-04).
-- **La app usa solo la API**: todos los repositorios pasan por `data/remote/DatosRemotos.kt`. Las
-  fotos se reducen, se suben al servidor y se borran del teléfono.
-- **Pruebas:** 41 pruebas unitarias de la app (reglas de negocio en `domain/`) y 6 de la API
-  (`server/test_app.py`). Cómo ejecutarlas: [README](../README.md#pruebas).
+- **Cuenta:** login, crear cuenta (pendiente de aprobación), recuperar contraseña con código y mi
+  perfil.
+- **Dos almacenamientos sincronizados:** Room en el teléfono (lo que usan las pantallas, funciona sin
+  conexión) y SQLite en el servidor (la versión oficial). `data/sync/Sincronizador.kt` los mantiene
+  iguales.
+- **API REST** en [`server/`](../server/README.md) (Flask + SQLite) con token de sesión por usuario,
+  permisos por rol y contraseñas con sal. Valida las reglas de negocio y recalcula los costos.
+- **Herencia y polimorfismo:** `domain/perfil/Perfil.kt` (clase abstracta y una subclase por rol) y
+  `FormularioCuentaViewModel` (base de los tres formularios de cuenta).
+- **API externa:** precio de combustibles de la CNE con Retrofit, en la pantalla de tarifas.
+- **Recursos nativos:** GPS y cámara.
+- **APK firmado:** `apk/TeqRuta-release.apk` con la llave de `keystore/`.
+- **Pruebas:** app (`./gradlew testDebugUnitTest`) y API (`server/test_app.py`, 13).
 
 Requisitos EFT del caso (§7 de los requisitos):
 
 | Requisito | Estado |
 |---|---|
-| RF-EFT-01 Sincronización automática sin conexión | Ya no aplica: por indicación del docente la app trabaja solo con la API |
+| RF-EFT-01 Sincronización automática sin conexión | Hecho: Room + `Sincronizador` |
 | RF-EFT-02 Precio del combustible desde la API de la CNE | Hecho: referencia por combustible en la pantalla de tarifas |
 | RF-EFT-03 Distancias oficiales con OpenRouteService | Pendiente (opcional) |
 | RF-EFT-04 Cálculo oficial de costos en el servidor | Hecho |
@@ -46,60 +52,40 @@ Requisitos EFT del caso (§7 de los requisitos):
 
 ## 3. Decisiones y por qué
 
-- **Room queda en el proyecto sin usarse** (`data/local/`): el docente pidió dejarlo de lado "por
-  ahora". Se conservan las entidades (también sirven como modelos de la API), los DAOs y la base por
-  si después se vuelve a pedir trabajo sin conexión. La sincronización anterior se eliminó; está en
-  el historial de git (PR #18).
-- **El servidor recalcula los costos** con su propio catálogo: el costo que vale es el del servidor,
-  centralizado y auditable. La app calcula una vez solo para saber si debe pedir el motivo de una
-  desviación antes de enviar.
-- **Cada cambio envía la jornada completa** (`PUT /api/jornadas/<uuid>`): una sola ruta para crear y
-  actualizar, idempotente. El uuid lo genera la app; los ids los asigna el servidor y los traslados
-  conservan su id entre escrituras.
-- **Las pantallas no conocen la API**: los ViewModels solo hablan con repositorios, por eso el cambio
-  de Room a la API no tocó la interfaz.
-- **ngrok** para usar la app desde un teléfono real sin publicar el servidor. Desde el emulador no
-  hace falta (`10.0.2.2` es el computador).
-- **Una tarifa por combustible:** cada vehículo indica qué combustible usa (la Hilux y la NP300
-  diésel, el Swift bencina 93) y sus traslados se costean con la tarifa de ese combustible. Así el
-  precio de referencia de la CNE, que viene por combustible, alimenta de verdad el cálculo de costos.
-  La CNE se consulta desde la app (la pauta pide que la API externa no pase por los microservicios
-  propios) y solo como referencia: la tarifa la confirma el administrador.
-- **Fotos reducidas a 1280 px (~200 KB)**: legibles y livianas; con el plan gratis de ngrok (1 GB al
-  mes) alcanza de sobra.
+- **Offline-first:** las pantallas solo hablan con Room (`DatosLocales`); cada escritura queda
+  marcada como pendiente y el sincronizador la envía. El técnico trabaja en terreno y puede quedarse
+  sin señal; no debe perder un traslado por eso.
+- **El servidor manda, salvo sobre lo no enviado** (`ReglasSincronizacion`): lo que baja del
+  servidor reemplaza la copia local, excepto una jornada con cambios pendientes. Una jornada que
+  cambió mientras se enviaba queda pendiente y se reenvía.
+- **Ids locales y uuid global:** en el teléfono cada jornada y traslado tiene su id de Room; entre
+  teléfono y servidor se reconocen por el uuid que genera la app. Así se puede crear una jornada sin
+  conexión. El catálogo usa los ids del servidor (es solo una copia).
+- **Necesitan conexión** el login, las operaciones de cuenta y los mantenedores: las contraseñas y
+  el catálogo son del servidor. La sesión queda guardada, así que la app abre sin red.
+- **Token de sesión de 30 días** (no JWT): un token aleatorio guardado en la tabla `sesiones`. Es
+  largo para que un técnico pueda trabajar varios días sin conexión y aún enviar lo pendiente.
+- **El jefe solo cambia estado y comentario:** aunque la app envíe la jornada completa, el servidor
+  ignora el resto, así un jefe no puede alterar los km del técnico.
+- **Cuentas nuevas pendientes de aprobación:** cualquiera podría registrarse; el administrador le
+  asigna un jefe y la activa. Mientras tanto el login responde "pendiente de aprobación".
+- **Correo de recuperación simulado:** no hay servidor de correo; el código se imprime en la consola
+  del servidor. Se guarda solo su hash, vence en 15 minutos y admite 5 intentos.
+- **El servidor recalcula los costos** con su catálogo: el costo que vale es el del servidor. La app
+  calcula una vez para pedir el motivo de una desviación y mostrar el resultado sin conexión.
+- **Una tarifa por combustible:** cada vehículo indica qué combustible usa; la CNE se consulta desde
+  la app (la pauta pide que la API externa no pase por los microservicios propios) y solo como
+  referencia: la tarifa la confirma el administrador.
+- **Fotos reducidas a 1280 px (~200 KB):** quedan en el teléfono hasta sincronizar y luego se borran.
 
-## 4. Próximos pasos (en orden de prioridad)
+## 4. Próximos pasos
 
-### 4.1 Asegurar los endpoints
-
-Hoy la única protección es una clave compartida (`X-API-Key`) que va dentro del APK. Con ella
-cualquiera puede leer las jornadas de otro usuario (cambiando `usuarioId`), modificar cualquier
-jornada o usar los endpoints de administración. Plan acordado:
-
-1. **Token de sesión por usuario.** `POST /login` devuelve un token aleatorio
-   (`secrets.token_urlsafe`) guardado en una tabla `sesiones` con el usuario y una expiración
-   (~12 h). La app lo envía en cada llamada como `Authorization: Bearer <token>` y el servidor
-   obtiene el usuario desde el token en vez de confiar en `usuarioId`. Si expira, la app vuelve al
-   login.
-2. **Permisos por rol en el servidor:** solo ADMIN usa los mantenedores; el técnico solo crea y
-   modifica sus propias jornadas y no puede validarlas; el jefe solo valida o rechaza jornadas
-   Cerradas de su equipo; gerencia solo lee.
-3. **Contraseñas con sal:** `werkzeug.security.generate_password_hash` en vez de SHA-256 simple. La
-   app envía la contraseña al crear o editar un usuario y el servidor genera el hash.
-4. Agregar pruebas de la API para cada regla (sin token, token de otro usuario, rol sin permiso).
-
-Fuera de alcance por ahora: JWT, OAuth, certificate pinning.
-
-### 4.2 Probar en un teléfono real
-
-El flujo cámara → reducción → subida → el jefe ve la foto en el detalle no se ha probado en un
-dispositivo (el código de reducción solo corre en Android).
-
-### 4.3 Pendientes de la app
-
+- Probar en un teléfono real el flujo completo sin conexión: modo avión → iniciar jornada y
+  registrar traslados con fotos → quitar el modo avión → ver que el contador de pendientes baja y
+  el jefe recibe la jornada.
 - Filtros del jefe por técnico y rango de fechas (RF-JEF-06).
 - Explicar y volver a pedir los permisos de cámara y ubicación si se rechazan (RF-TEC-15).
-- Opcionales del caso: RF-EFT-02, RF-EFT-03 y RF-EFT-05 (§2).
+- Opcionales del caso: RF-EFT-03 y RF-EFT-05.
 
 ## 5. Cómo retomar en otro computador
 

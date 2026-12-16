@@ -12,13 +12,15 @@ Proyecto de la asignatura Desarrollo de Aplicaciones Móviles (DSY1105), Duoc UC
 
 ## Estado del proyecto
 
-En desarrollo para la Evaluación Final Transversal (EFT): app Android que lee y escribe todos sus datos a través de una API REST propia.
+En desarrollo para la Evaluación Final Transversal (EFT): app Android que trabaja con una base local (Room), también sin conexión, y se sincroniza con una API REST propia.
 
 Para retomar el proyecto (objetivo actual, decisiones y próximos pasos) ver [`docs/ESTADO.md`](docs/ESTADO.md).
 
 ### Funcionalidades implementadas
 
-- Inicio de sesión validado por el servidor, con cuatro perfiles (técnico, jefe de servicio, gerencia y administrador) y navegación según el rol.
+- Inicio de sesión validado por el servidor, con cuatro perfiles (técnico, jefe de servicio, gerencia y administrador) y navegación según el rol. La sesión queda guardada: la app abre directo aunque no haya conexión.
+- Cuenta: crear cuenta (queda pendiente hasta que el administrador la aprueba), recuperar la contraseña con un código de 6 dígitos y modificar el perfil (nombre, correo y contraseña).
+- Trabajo sin conexión: todo se guarda primero en el teléfono y se envía al servidor al volver la red. La barra superior muestra cuántas jornadas faltan por enviar.
 - Formularios con validación por campo, ícono y mensaje de error.
 - Técnico:
   - Iniciar jornada con vehículo, km inicial, foto del odómetro y ubicación GPS.
@@ -32,9 +34,10 @@ Para retomar el proyecto (objetivo actual, decisiones y próximos pasos) ver [`d
   - Detalle de la jornada: traslados, km oficiales vs declarados, desviación, costo, GPS y fotos del odómetro.
   - Validar la jornada o rechazarla con un comentario obligatorio.
 - Gerencia: costo de traslados por cliente, técnico y vehículo en un mes (solo jornadas validadas), con el detalle de traslados de cada fila y el % de desviación por técnico.
-- Administrador: mantenedores de destinos, vehículos (con el combustible que usa cada uno), tramos oficiales (cada edición crea una versión con fecha de vigencia), una tarifa por combustible (93, 95, 97 y diésel) con historial, comparada con el precio de referencia de la CNE, y usuarios (rol y jefe a cargo). Lo que ya tiene registros se desactiva, no se elimina.
+- Administrador (necesita conexión): mantenedores de destinos, vehículos (con el combustible que usa cada uno), tramos oficiales (cada edición crea una versión con fecha de vigencia), una tarifa por combustible (93, 95, 97 y diésel) con historial, comparada con el precio de referencia de la CNE, y usuarios (rol y jefe a cargo; aquí se aprueban las cuentas nuevas). Lo que ya tiene registros se desactiva, no se elimina.
 - Cálculo de costo: km oficiales ÷ rendimiento del vehículo × precio del litro del combustible que usa ese vehículo + peaje. Se marca desviación cuando los km declarados superan a los oficiales en más de 15% y en más de 2 km.
-- API REST propia (Flask + SQLite) como única fuente de datos, precargada con datos de ejemplo (sede, clínicas, tramos, vehículos, tarifa, usuarios y seis jornadas en distintos estados). El servidor valida el login y las reglas de negocio y recalcula los costos.
+- API REST propia (Flask + SQLite), precargada con datos de ejemplo (sede, clínicas, tramos, vehículos, tarifas, usuarios y seis jornadas en distintos estados). El servidor valida el login, los permisos de cada rol y las reglas de negocio, y recalcula los costos.
+- Permisos por rol con herencia y polimorfismo: `domain/perfil/Perfil.kt` es una clase abstracta y cada rol la extiende.
 - Recursos nativos: GPS y cámara.
 - Animaciones: mensajes de error, transiciones entre pantallas, cambios de estado y chips de color.
 
@@ -60,7 +63,7 @@ El estado y los próximos pasos están en [`docs/ESTADO.md`](docs/ESTADO.md); lo
 
 - Kotlin y Jetpack Compose (Material 3)
 - Arquitectura MVVM
-- Room: la base local sigue en el proyecto (`data/local`) pero la app no la usa por ahora
+- Room: base local del teléfono, sincronizada con la API
 - Navigation Compose
 - Google Play Services Location (GPS)
 - Cámara del dispositivo mediante FileProvider
@@ -69,25 +72,30 @@ El estado y los próximos pasos están en [`docs/ESTADO.md`](docs/ESTADO.md); lo
 
 ## Almacenamiento de datos
 
-La app **no guarda datos en el teléfono**: todo se lee y se escribe a través de la API REST de la carpeta [`server/`](server/README.md), que usa SQLite (`server/teqruta.db`).
+Hay dos almacenamientos, cada uno con su papel:
 
-- Al abrir cada pantalla la app pide los datos al servidor, y cada acción (iniciar jornada, registrar un traslado, validar, editar el catálogo) se envía al servidor, que la valida y responde con el resultado.
-- El servidor es el que valida el login y recalcula los costos con el catálogo vigente.
-- Las fotos del odómetro se reducen (1280 px, ~200 KB), se suben al servidor y se borran del teléfono; el jefe las ve desde cualquier dispositivo.
-- La base local Room (`data/local`) queda en el proyecto, sin usarse, para poder volver a agregar el trabajo sin conexión más adelante.
+| | Local: Room en el teléfono | Externo: SQLite del servidor |
+|---|---|---|
+| Qué guarda | Copia del catálogo y de las jornadas que el usuario puede ver, más lo registrado sin conexión | La versión oficial y compartida de todo |
+| Quién lo usa | Todas las pantallas leen y escriben aquí | Todos los teléfonos, a través de la API |
+| Por qué | El técnico trabaja en terreno y puede quedarse sin señal | Costos centralizados, validación del jefe y reportes de gerencia |
 
-Sin conexión con el servidor la app no puede iniciar sesión ni guardar cambios: lo indica con un mensaje y una nube tachada en el botón de actualizar de la barra superior.
+- Cada acción (iniciar jornada, registrar salida o llegada, validar) se guarda en Room marcada como **pendiente** y el `Sincronizador` (`data/sync`) la envía a la API. Se sincroniza al escribir, al volver la red, con el botón de la barra superior y, si falló por falta de conexión, solo a los 30 segundos.
+- El servidor es la versión oficial: valida, recalcula los costos y su respuesta reemplaza la copia local. La única excepción son los cambios hechos sin conexión que aún no se envían: esos no se pisan (`ReglasSincronizacion`).
+- Las fotos del odómetro quedan en el teléfono hasta que se sincroniza; entonces se reducen (1280 px, ~200 KB), se suben y se borran del teléfono.
+- Necesitan conexión: iniciar sesión, las operaciones de cuenta y los mantenedores del administrador (el catálogo y las contraseñas son del servidor).
 
 ## Estructura del proyecto
 
 ```
 app/src/main/java/com/teqmed/teqruta/
 ├── data/
-│   ├── local/        Clases de datos (entity); los DAOs y la base Room no se usan por ahora
-│   ├── remote/       Retrofit: API, configuración (ApiConfig) y DatosRemotos
-│   └── repository/   Repositorios por área (auth, jornadas, catálogo, admin, reportes)
+│   ├── local/        Room: entidades, DAOs y DatosLocales (lo que leen y escriben las pantallas)
+│   ├── remote/       Retrofit: API propia, API de la CNE y configuración (ApiConfig)
+│   ├── sync/         Sincronizador entre Room y la API, y sus reglas
+│   └── repository/   Repositorios por área (sesión, cuenta, jornadas, catálogo, admin, reportes)
 ├── device/           GPS y almacenamiento de fotos
-├── domain/           Reglas de negocio: cálculo de costo, desviación, validaciones y reportes
+├── domain/           Reglas de negocio: cálculo de costo, desviación, perfiles por rol, validaciones y reportes
 └── ui/               Pantallas Compose y ViewModels por rol (tecnico, jefe, gerencia, admin)
 server/               API REST en Flask + SQLite
 docs/                 Requisitos y plan de desarrollo
@@ -97,16 +105,19 @@ docs/                 Requisitos y plan de desarrollo
 
 ### API propia (microservicio Flask, carpeta [`server/`](server/README.md))
 
-Base: `http://10.0.2.2:5000/api` desde el emulador. Todas las llamadas llevan el encabezado `X-API-Key`.
+Base: `http://10.0.2.2:5000/api` desde el emulador. Todas las llamadas llevan el encabezado `X-API-Key`; las que requieren sesión, además `Authorization: Bearer <token>`.
 
 | Método y ruta | Uso en la app |
 |---|---|
-| `POST /login` | Inicio de sesión |
+| `POST /login`, `POST /logout` | Iniciar sesión (devuelve el usuario y su token) y cerrarla |
+| `POST /registro` | Crear cuenta (técnico pendiente de aprobación) |
+| `POST /recuperar`, `POST /recuperar/confirmar` | Pedir el código de recuperación y cambiar la contraseña con él |
+| `PUT /perfil` | Modificar nombre, correo o contraseña propios |
 | `GET /catalogos` | Usuarios, vehículos, destinos, tramos y tarifas |
 | `POST /destinos`, `/vehiculos`, `/usuarios` | Mantenedores del administrador: crear (sin `id`), editar y activar/desactivar (con `id`) |
 | `POST /tramos` | Crear un tramo oficial o una nueva versión |
 | `POST /tarifas` | Registrar la tarifa de un combustible |
-| `GET /jornadas?usuarioId=` | Jornadas visibles para el usuario (técnico, jefe o gerencia) |
+| `GET /jornadas?desde=` | Jornadas visibles para el usuario de la sesión, cambiadas desde la última sincronización |
 | `PUT /jornadas/<uuid>` | Crear o actualizar una jornada con sus traslados: iniciar, registrar salida y llegada, cerrar, validar o rechazar |
 | `GET /vehiculos/<id>/ultimo-km` | Último odómetro conocido del vehículo |
 | `POST /fotos`, `GET /fotos/<nombre>` | Subir y descargar las fotos del odómetro |
@@ -169,7 +180,9 @@ Si Windows pregunta por el firewall al iniciar el servidor, permitir el acceso e
 
 ## Pruebas
 
-- App (pruebas unitarias de las reglas de negocio: cálculo de costo, desviación, validación automática, reportes y validaciones de formularios):
+Las 5 pruebas clave, qué protege cada una y cómo explicarlas: [`docs/PRUEBAS_CLAVE.md`](docs/PRUEBAS_CLAVE.md).
+
+- App (pruebas unitarias de las reglas de negocio: cálculo de costo, desviación, validación automática, sincronización, perfiles por rol, reportes y validaciones de formularios):
   ```
   ./gradlew testDebugUnitTest
   ```
