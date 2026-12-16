@@ -45,9 +45,20 @@ conozca lea o escriba datos. Para cambiarla: `TEQRUTA_API_KEY=otra-clave ./run.s
 
 ## Cómo la usa la app
 
-- **Lecturas:** cada pantalla pide los datos al servidor al abrirse; el botón de actualizar de la
-  barra superior los vuelve a pedir. Cada usuario recibe solo las jornadas que puede ver: el técnico
-  las suyas, el jefe las de su equipo y gerencia solo las validadas (RN-15, RN-12).
+- **Sesión y permisos:** `POST /login` devuelve un token aleatorio (dura 30 días, para que un
+  técnico pueda trabajar varios días sin conexión) y la app lo envía en cada llamada como
+  `Authorization: Bearer <token>`. El servidor sabe quién llama por el token, no por lo que diga la
+  app: solo ADMIN usa los mantenedores; el técnico registra solo sus jornadas y no puede validarlas;
+  el jefe solo cambia el estado y el comentario de jornadas Cerradas de su equipo; gerencia solo lee.
+- **Contraseñas:** con sal (`generate_password_hash` de Werkzeug). La app envía la contraseña y el
+  servidor genera el hash; el hash nunca sale del servidor.
+- **Cuentas:** `POST /registro` crea un técnico inactivo y sin jefe; el administrador lo aprueba
+  asignándole un jefe y activándolo. `POST /recuperar` genera un código de 6 dígitos (15 minutos,
+  5 intentos); **no hay servidor de correo, así que el "correo" se imprime en la consola del
+  servidor**. Responde igual exista o no el correo.
+- **Lecturas:** la app sincroniza su base local con `GET /catalogos` y `GET /jornadas?desde=`, que
+  devuelve solo lo cambiado desde la última vez. Cada usuario recibe solo las jornadas que puede
+  ver: el técnico las suyas, el jefe las de su equipo y gerencia solo las validadas (RN-15, RN-12).
 - **Fotos del odómetro:** la app las reduce, las sube a `POST /fotos` (quedan en la carpeta
   `server/fotos/`) y guarda en la jornada el nombre que devuelve el servidor.
 - **Escrituras:** cada acción del técnico o del jefe envía la jornada completa con sus traslados
@@ -57,32 +68,39 @@ conozca lea o escriba datos. Para cambiarla: `TEQRUTA_API_KEY=otra-clave ./run.s
   del combustible que usa el vehículo, vigentes a la fecha de salida), así el costo queda
   centralizado y auditable (RF-EFT-04). Una jornada validada automáticamente que el servidor marque
   con alertas vuelve al jefe.
-- **Bases existentes:** al iniciar, el servidor agrega a una base anterior la columna de
-  combustible (los vehículos quedan en diésel y la tarifa que había se copia a cada combustible),
-  sin perder datos. Para partir de cero con los datos de ejemplo: `--reset`.
+- **Bases existentes:** al iniciar, el servidor pone al día una base anterior sin perder datos:
+  agrega la columna de combustible, las tablas de sesiones y códigos, y convierte cada contraseña
+  antigua (SHA-256) al formato con sal la próxima vez que su usuario inicia sesión. Para partir de
+  cero con los datos de ejemplo: `--reset`.
 - **Reglas del servidor:** un técnico tiene a lo más una jornada abierta y un vehículo está en una
   sola (RN-06), una jornada Validada o Rechazada no se puede modificar (RN-10), rechazar exige
   comentario y un traslado con alerta exige motivo.
-- **Sin conexión** la app no puede leer ni guardar: muestra el error y una nube tachada en el botón
-  de actualizar.
+- **Sin conexión** la app sigue funcionando con su base local y envía lo pendiente al volver la
+  red (`PUT /jornadas/<uuid>` es idempotente: reenviar la misma jornada no la duplica).
 
 ## Endpoints
 
-Todos bajo `/api`, con el encabezado `X-API-Key` (salvo `health`).
+Todos bajo `/api`, con el encabezado `X-API-Key` (salvo `health`). La columna *Sesión* indica si
+además exigen `Authorization: Bearer <token>` y qué roles pueden usarlos.
 
-| Método y ruta | Uso |
-|---|---|
-| `GET /health` | Comprobar que el servidor responde |
-| `POST /login` | Validar correo y contraseña; devuelve el usuario (401 si no coinciden, 403 si está desactivado) |
-| `GET /catalogos` | Usuarios, vehículos, destinos, tramos y tarifas |
-| `POST /destinos`, `/vehiculos`, `/usuarios` | Crear (sin `id`) o editar (con `id`) |
-| `POST /tramos` | Crear un tramo o una nueva versión (cierra la anterior) |
-| `POST /tarifas` | Registrar una nueva tarifa de un combustible (`BENCINA_93`, `BENCINA_95`, `BENCINA_97` o `DIESEL`) |
-| `POST /fotos` | Subir una foto JPEG del odómetro (máx. 5 MB); devuelve su nombre |
-| `GET /fotos/<nombre>` | Descargar una foto |
-| `GET /vehiculos/<id>/ultimo-km` | Km final de la última jornada del vehículo |
-| `GET /jornadas?usuarioId=&desde=` | Jornadas visibles para ese usuario (opcionalmente, modificadas después de `desde`) |
-| `PUT /jornadas/<uuid>` | Crear o actualizar una jornada con sus traslados (idempotente) |
+| Método y ruta | Sesión | Uso |
+|---|---|---|
+| `GET /health` | — | Comprobar que el servidor responde |
+| `POST /login` | — | Validar correo y contraseña; devuelve `{usuario, token}` (401 si no coinciden, 403 si está desactivado o pendiente) |
+| `POST /logout` | cualquiera | Invalidar el token |
+| `POST /registro` | — | Crear cuenta de técnico pendiente de aprobación |
+| `POST /recuperar` | — | Generar y "enviar" el código de recuperación |
+| `POST /recuperar/confirmar` | — | Cambiar la contraseña con el código; cierra las sesiones abiertas |
+| `PUT /perfil` | cualquiera | Cambiar nombre, correo o contraseña (exige la contraseña actual) |
+| `GET /catalogos` | cualquiera | Usuarios, vehículos, destinos, tramos y tarifas |
+| `POST /destinos`, `/vehiculos`, `/usuarios` | ADMIN | Crear (sin `id`) o editar (con `id`) |
+| `POST /tramos` | ADMIN | Crear un tramo o una nueva versión (cierra la anterior) |
+| `POST /tarifas` | ADMIN | Registrar una nueva tarifa de un combustible (`BENCINA_93`, `BENCINA_95`, `BENCINA_97` o `DIESEL`) |
+| `POST /fotos` | TECNICO | Subir una foto JPEG del odómetro (máx. 5 MB); devuelve su nombre |
+| `GET /fotos/<nombre>` | cualquiera | Descargar una foto |
+| `GET /vehiculos/<id>/ultimo-km` | TECNICO | Km final de la última jornada del vehículo |
+| `GET /jornadas?desde=` | cualquiera | Jornadas visibles para el usuario de la sesión, modificadas después de `desde` |
+| `PUT /jornadas/<uuid>` | TECNICO, JEFE | Crear o actualizar una jornada (técnico) o validarla/rechazarla (jefe). Idempotente |
 
 Los nombres de tablas, columnas y campos JSON coinciden con las clases de
 `app/src/main/java/com/teqmed/teqruta/data/local/entity`; el esquema está en `schema.sql`.
@@ -93,13 +111,13 @@ Los nombres de tablas, columnas y campos JSON coinciden con las clases de
 .venv/bin/python -m unittest -v test_app
 ```
 
-Seis pruebas de la API sobre una base temporal: login correcto e incorrecto, clave de API
-obligatoria, un vehículo en una sola jornada abierta, cálculo de costo con motivo obligatorio
-ante una desviación y subida y descarga de fotos.
+13 pruebas de la API sobre una base temporal: login y token, clave de API y sesión obligatorias,
+permisos por rol, el jefe no puede cambiar lo registrado por el técnico, contraseñas con sal,
+registro y aprobación, recuperación con código, perfil, un vehículo en una sola jornada abierta,
+cálculo de costo con motivo obligatorio y tarifa por combustible, y subida y descarga de fotos.
 
 ## Limitaciones conocidas
 
-- No hay sesiones ni tokens por usuario: se confía en `usuarioId` y en la clave compartida. Las
-  contraseñas se guardan como SHA-256 sin sal y nunca salen del servidor. Está pensado para una
-  demostración, no para producción.
+- Sin HTTPS propio (ngrok sí lo usa), sin límite de intentos de login y con el correo de
+  recuperación simulado en la consola. Está pensado para una demostración, no para producción.
 - Servidor de desarrollo de Flask (un solo proceso), suficiente para la demo.
