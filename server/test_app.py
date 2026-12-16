@@ -2,7 +2,10 @@
 
 Uso:  .venv/bin/python -m unittest -v test_app
 """
+import contextlib
+import io
 import os
+import re
 import tempfile
 import unittest
 import uuid
@@ -95,6 +98,42 @@ class ApiTest(unittest.TestCase):
         # Misma contraseña ("tecnico123"), hashes distintos, y ninguno es el SHA-256 simple
         self.assertNotEqual(guardados[0], guardados[1])
         self.assertTrue(all(":" in h for h in guardados))
+
+    def test_una_cuenta_registrada_espera_la_aprobacion_del_administrador(self):
+        datos = {"nombre": "Nueva Técnica", "email": "nueva@teqmed.cl", "password": "secreta1"}
+        self.assertEqual(self.cliente.post("/api/registro", json=datos, headers=CLAVE).status_code, 201)
+        self.assertEqual(self.cliente.post("/api/registro", json=datos, headers=CLAVE).status_code, 409)
+        login = {"email": "nueva@teqmed.cl", "password": "secreta1"}
+        self.assertEqual(self.cliente.post("/api/login", json=login, headers=CLAVE).status_code, 403)
+
+        admin = self.iniciar_sesion("admin@teqmed.cl", "admin123")
+        usuarios = self.cliente.get("/api/catalogos", headers=admin).get_json()["usuarios"]
+        nueva = next(u for u in usuarios if u["email"] == "nueva@teqmed.cl")
+        jefe = next(u for u in usuarios if u["rol"] == "JEFE")
+        aprobada = nueva | {"jefeId": jefe["id"], "activo": True, "password": ""}
+        self.assertEqual(self.cliente.post("/api/usuarios", json=aprobada, headers=admin).status_code, 200)
+        self.assertEqual(self.cliente.post("/api/login", json=login, headers=CLAVE).status_code, 200)
+
+    def test_recuperar_la_contrasena_con_el_codigo_enviado(self):
+        consola = io.StringIO()
+        with contextlib.redirect_stdout(consola):
+            self.cliente.post("/api/recuperar", json={"email": "tecnico@teqmed.cl"}, headers=CLAVE)
+        codigo = re.search(r"es (\d{6})", consola.getvalue()).group(1)
+        cambio = {"email": "tecnico@teqmed.cl", "codigo": "000000" if codigo != "000000" else "111111",
+                  "password": "nueva123"}
+        # Un código equivocado no sirve; el correcto cambia la contraseña y cierra las sesiones abiertas
+        self.assertEqual(self.cliente.post("/api/recuperar/confirmar", json=cambio, headers=CLAVE).status_code, 400)
+        cambio["codigo"] = codigo
+        self.assertEqual(self.cliente.post("/api/recuperar/confirmar", json=cambio, headers=CLAVE).status_code, 200)
+        self.assertEqual(self.cliente.get("/api/catalogos", headers=self.sesion).status_code, 401)
+        self.iniciar_sesion("tecnico@teqmed.cl", "nueva123")
+
+    def test_modificar_el_perfil_exige_la_contrasena_actual(self):
+        cambio = {"nombre": "Diego R.", "email": "diego@teqmed.cl", "passwordActual": "otra"}
+        self.assertEqual(self.cliente.put("/api/perfil", json=cambio, headers=self.sesion).status_code, 403)
+        cambio["passwordActual"] = "tecnico123"
+        r = self.cliente.put("/api/perfil", json=cambio, headers=self.sesion)
+        self.assertEqual(r.get_json()["email"], "diego@teqmed.cl")
 
     def test_un_vehiculo_no_puede_estar_en_dos_jornadas_abiertas(self):
         self.assertEqual(self.subir(self.jornada()).status_code, 200)

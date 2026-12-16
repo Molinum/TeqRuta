@@ -121,3 +121,11 @@ CREATE TABLE IF NOT EXISTS sesiones (
     usuarioId INTEGER NOT NULL REFERENCES usuarios(id),
     expira INTEGER NOT NULL
 );
+
+-- Códigos para recuperar la contraseña: se guarda el hash del código, no el código.
+CREATE TABLE IF NOT EXISTS codigos_recuperacion (
+    usuarioId INTEGER PRIMARY KEY REFERENCES usuarios(id),
+    codigoHash TEXT NOT NULL,
+    expira INTEGER NOT NULL,
+    intentos INTEGER NOT NULL DEFAULT 0
+);
